@@ -2,8 +2,8 @@
 
 > **Statut** : valeurs recalées le 16 oct. 2026 sur le banc radio de terrain
 > de l'app Nice (Google Nearby Connections, `P2P_CLUSTER`). Chaque paramètre
-> indique s'il est **mesuré**, **calculé** ou **estimé**. Depuis le 12 nov.
-> 2026, les commandes simulent par défaut une portée qui dépend de la foule
+> indique s'il est **mesuré**, **calculé** ou **estimé**. Depuis le 19 nov.
+> 2026 (merge de la PR #51), les commandes simulent par défaut une portée qui dépend de la foule
 > (§2, « Portée selon la densité ») ; les valeurs fixes de ce document
 > restent celles de `SimulationConfig` et de `--no-body-loss`.
 > Code : `BleConfig` et `RadioParams` (`src/festival_ble_sim/config.py`),
@@ -367,11 +367,27 @@ Par ordre d'importance pour le simulateur :
 
 ## 8. Comparabilité avec les archives
 
-Les runs archivés avant le 12 nov. 2026 rappelaient le même voisin dès la
-fermeture d'une connexion inactive (toutes les 42 s), avaient une portée de
-30 m quelle que soit la foule et un fading indépendant à chaque seconde.
-Leurs colonnes ne sont pas comparables aux nouvelles, l'énergie « algo »
-moins que toute autre. Pour rejouer l'ancien moteur :
+**Depuis le 19 nov. 2026 (merge de la PR #51), les commandes simulent par
+défaut une autre radio, sans option à ajouter** (`main.py`,
+`compare_algorithms.py`, les sweeps) :
+
+- la portée dépend de la foule : 50 m en plein air, ~30 m à 3 m² par
+  personne, ~15 m en zone dense (§2) ;
+- l'aléa radio d'un lien dure ~20 s (`ble.shadowing_coherence_s`) au lieu
+  d'être retiré à chaque seconde ;
+- un voisin dont la connexion s'est fermée faute d'échange n'est rappelé
+  qu'au bout de 5 min (`ble.reconnect_backoff_s`), au lieu de toutes les
+  42 s.
+
+**Ne pas mélanger** un CSV archivé avant le 19 nov. 2026 avec un run
+d'aujourd'hui, même à graine égale : livraison, latence, overhead et
+énergie changent (l'énergie « algo » plus que toute autre). Pour savoir de
+quel côté est une archive, son `.json` donne la config résolue :
+`ble.body_loss_db` absent ou à 0 = ancienne radio (sauf `--no-body-loss`
+explicite, visible dans les arguments). Une branche partie d'un `main`
+antérieur simule encore l'ancienne radio : la rebaser sur `main` avant de
+lancer des runs à comparer aux nouveaux. Pour rejouer l'ancien moteur avec
+le code actuel :
 `--no-body-loss --fading-coherence 0 --set ble.reconnect_backoff_s=0`.
 
 Les runs archivés avant le 24 oct. 2026 tiraient un fading indépendant à

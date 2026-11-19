@@ -165,7 +165,7 @@ Options disponibles :
     (defaut 0 4), le levier principal de la charge
   - `--message-ttl S` : duree de vie d'un message (defaut 1800 s)
   - `--max-links N` : connexions simultanees par telephone (defaut 6)
-  - `--no-body-loss` : radio d'avant le 12 nov. 2026, 30 m quelle que soit
+  - `--no-body-loss` : radio d'avant le 19 nov. 2026 (PR #51), 30 m quelle que soit
     la foule (exposant 2,7). Par defaut la portee depend de la densite
     autour du telephone : 50 m en plein air (exposant 1,8 mesure), 0,8 dB
     par corps traverse, soit ~30 m a 3 m2 par personne et ~15 m en zone
@@ -507,7 +507,7 @@ la portee radio :
   comptees des deux cotes. Une paire fermee faute d'echange n'est pas
   rappelee avant `reconnect_backoff_s` (300 s, estime), sauf par un
   telephone qui a recu un nouveau message depuis : la place va a un voisin
-  a qui il n'a pas encore parle (avant le 12 nov. 2026, le meme voisin
+  a qui il n'a pas encore parle (avant le 19 nov. 2026, le meme voisin
   etait rappele toutes les 42 s et gardait la place) ;
 - un **canal partage** : un voisin qui emet une part u de son temps
   d'antenne tombe sur le canal d'un paquet avec une probabilite ~u / canaux
