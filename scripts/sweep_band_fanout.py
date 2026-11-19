@@ -13,6 +13,7 @@ from compare_algorithms import (
 from festival_ble_sim.archive import DEFAULT_ARCHIVE_DIR, archive_stem, write_params
 from festival_ble_sim.presets import MOBILITY_MODELS, mobility_factory
 from festival_ble_sim.routing.band_fanout import BandFanoutRouting
+from festival_ble_sim.routing.base import RoutingAlgorithm
 from festival_ble_sim.simulation import run_simulation
 
 HEADERS = ["variant", "seed", "beacons"] + REPORT_FIELDS + ["wall_s"]
@@ -83,6 +84,10 @@ def build_algorithm(params: Dict[str, Any], seed: int) -> BandFanoutRouting:
     return BandFanoutRouting(seed=seed, **kwargs)
 
 
+def build_from_text(variant: str, seed: int) -> BandFanoutRouting:
+    return build_algorithm(parse_variant(variant), seed)
+
+
 def run_label(variant: str, seed: int) -> str:
     return f"{variant_label(variant)} s={seed}"
 
@@ -96,9 +101,13 @@ def _run_one(
     mobility: str,
     reply_probability: float,
     config_kwargs: Optional[Dict[str, Any]] = None,
+    build: Optional[Callable[[str, int], RoutingAlgorithm]] = None,
+    size: Optional[str] = None,
 ) -> Dict[str, Any]:
     progress = _worker_progress
-    config = build_config(beacon_count, seed, duration_s, num_festivaliers, mobility, reply_probability, **(config_kwargs or {}))
+    config = build_config(
+        beacon_count, seed, duration_s, num_festivaliers, mobility, reply_probability, size=size, **(config_kwargs or {}),
+    )
     total_s = config.total_s
     label = run_label(variant, seed)
     progress_callback = None
@@ -111,7 +120,7 @@ def _run_one(
     start = time.monotonic()
     report = run_simulation(
         config,
-        routing_algorithm=build_algorithm(parse_variant(variant), seed),
+        routing_algorithm=(build or build_from_text)(variant, seed),
         mobility_factory=mobility_factory(mobility, config.mobility),
         progress_callback=progress_callback,
         progress_interval_s=max(total_s / 1000, 1.0),
@@ -134,6 +143,8 @@ def run_sweep(
     show_progress: bool = False,
     csv_path: Optional[str] = None,
     config_kwargs: Optional[Dict[str, Any]] = None,
+    build: Optional[Callable[[str, int], RoutingAlgorithm]] = None,
+    size: Optional[str] = None,
 ) -> List[Dict[str, Any]]:
     tasks: List[Tuple[str, int]] = [(variant, seed) for variant in dict.fromkeys(variants) for seed in seeds]
     results: Dict[int, Dict[str, Any]] = {}
@@ -145,7 +156,7 @@ def run_sweep(
         futures: Dict[Future, int] = {
             executor.submit(
                 _run_one, variant, seed, duration_s, num_festivaliers, beacon_count, mobility, reply_probability,
-                config_kwargs,
+                config_kwargs, build, size,
             ): index
             for index, (variant, seed) in enumerate(tasks)
         }
