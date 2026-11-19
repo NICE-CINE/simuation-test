@@ -35,7 +35,9 @@ class _Connection:
         self.tables_sent = False
 
 
-def _compute_neighbors(nodes: Dict[int, BaseNode], grid: SpatialGrid) -> Dict[int, List[BaseNode]]:
+def _compute_neighbors(
+    nodes: Dict[int, BaseNode], grid: SpatialGrid, pair_reach: Optional[Callable[[BaseNode, BaseNode], float]] = None,
+) -> Dict[int, List[BaseNode]]:
     # One grid query per active node per tick, shared by on_tick, the channel
     # load (ChannelState.next_tick) and the connections — computing this twice
     # per node per tick (as an earlier version of this file did) roughly
@@ -44,21 +46,49 @@ def _compute_neighbors(nodes: Dict[int, BaseNode], grid: SpatialGrid) -> Dict[in
     for node_id, node in nodes.items():
         if not node.is_active:
             continue
-        neighbors[node_id] = _active_nearby(node, grid)
+        neighbors[node_id] = _active_nearby(node, grid, pair_reach)
     return neighbors
 
 
-def _active_nearby(node: BaseNode, grid: SpatialGrid) -> List[BaseNode]:
+def _active_nearby(
+    node: BaseNode, grid: SpatialGrid, pair_reach: Optional[Callable[[BaseNode, BaseNode], float]] = None,
+) -> List[BaseNode]:
     # The grid still holds dead, departed and not-yet-arrived nodes: without
     # this filter they would take link slots, inflate the channel load and show
     # up as encounters in every algorithm's on_tick. Range is mutual: every
     # BLE packet is acknowledged by the other side, so a beacon can't reach a
     # phone that can't answer it.
     r = node.radio_range_m
+    if pair_reach is not None:
+        return [
+            n for n in grid.get_nearby(node, r)
+            if n.is_active and node.position.distance_squared_to(n.position) <= pair_reach(node, n) ** 2
+        ]
     return [
         n for n in grid.get_nearby(node, r)
         if n.is_active and (n.radio_range_m >= r or node.position.distance_squared_to(n.position) <= n.radio_range_m ** 2)
     ]
+
+
+def _pair_reach(ble_config: BleConfig) -> Callable[[BaseNode, BaseNode], float]:
+    # With carry losses a link's range depends on both ends (their losses
+    # add up), which the per-node mutual check can't express: two phones in
+    # bags would connect where their mean margin is below zero. Beacons
+    # carry nothing, so a link with one keeps the mutual range.
+    cache: Dict[Tuple[float, float], float] = {}
+
+    def reach(a: BaseNode, b: BaseNode) -> float:
+        if a.is_beacon or b.is_beacon:
+            return min(a.radio_range_m, b.radio_range_m)
+        key = (max(a.crowd_density, b.crowd_density), a.carry_loss_db + b.carry_loss_db)
+        r = cache.get(key)
+        if r is None:
+            r = cache[key] = crowd_range_m(
+                ble_config.phone_radio, key[0], ble_config.body_loss_db, ble_config.body_width_m, key[1]
+            )
+        return r
+
+    return reach
 
 
 def _link_radio(ble_config: BleConfig, a: BaseNode, b: BaseNode):
@@ -77,6 +107,7 @@ def _update_connections(
     connections: Dict[Tuple[int, int], _Connection],
     energy_model: Optional[EnergyModel] = None,
     idle_closed: Optional[Dict[Tuple[int, int], Tuple[float, int, int]]] = None,
+    pair_reach: Optional[Callable[[BaseNode, BaseNode], float]] = None,
 ) -> Dict[int, List[BaseNode]]:
     # connections: (low id, high id) -> _Connection, kept across
     # ticks. A pair must stay in range connection_setup_s before it can carry
@@ -92,7 +123,7 @@ def _update_connections(
     for key in list(connections):
         a, b = nodes_by_id[key[0]], nodes_by_id[key[1]]
         conn = connections[key]
-        reach = min(a.radio_range_m, b.radio_range_m)
+        reach = pair_reach(a, b) if pair_reach is not None else min(a.radio_range_m, b.radio_range_m)
         if not a.is_active or not b.is_active or a.position.distance_squared_to(b.position) > reach * reach:
             del connections[key]
         elif conn.ready_at <= now and now - conn.last_used >= ble_config.connection_idle_timeout_s:
@@ -151,9 +182,12 @@ def _nothing_new(
 _DENSITY_STEP = 0.02
 
 
-def _update_crowd(nodes: Dict[int, BaseNode], grid: SpatialGrid, ble_config: BleConfig, ranges: Dict[int, float]) -> None:
+def _update_crowd(
+    nodes: Dict[int, BaseNode], grid: SpatialGrid, ble_config: BleConfig, ranges: Dict[Tuple[int, float], float],
+) -> None:
     # People per m2 around each phone, counted in cells that tile the site,
-    # and the range that density leaves it (ranges: cache per density step).
+    # and the range that density and its own carry loss leave it (ranges:
+    # cache per density step and carry loss).
     # Beacons stand above the crowd: they keep their range and a density of
     # 0, so a phone-beacon link sees the phone's crowd.
     cols = max(1, round(grid.width_m / ble_config.crowd_density_cell_m))
@@ -174,10 +208,12 @@ def _update_crowd(nodes: Dict[int, BaseNode], grid: SpatialGrid, ble_config: Ble
     for node_id, cell in cells.items():
         node = nodes[node_id]
         step = round(counts[cell] / cell_area / _DENSITY_STEP)
-        reach = ranges.get(step)
+        key = (step, node.carry_loss_db)
+        reach = ranges.get(key)
         if reach is None:
-            reach = ranges[step] = crowd_range_m(
-                ble_config.phone_radio, step * _DENSITY_STEP, ble_config.body_loss_db, ble_config.body_width_m
+            reach = ranges[key] = crowd_range_m(
+                ble_config.phone_radio, step * _DENSITY_STEP, ble_config.body_loss_db, ble_config.body_width_m,
+                node.carry_loss_db,
             )
         node.crowd_density = step * _DENSITY_STEP
         node.radio_range_m = reach
@@ -288,6 +324,7 @@ def _link_failure_probability(
             distance_m, max(sender.crowd_density, contact.crowd_density),
             ble_config.body_loss_db, ble_config.body_width_m,
         )
+    margin_db -= sender.carry_loss_db + contact.carry_loss_db
     if margin_db < 0.0:
         return 1.0
     # Frequency hopping: a neighbor transmitting a share u of the time lands
@@ -771,7 +808,11 @@ def network_engine(
     channel: Optional[ChannelState] = ChannelState() if ble_config is not None else None
     connections: Dict[Tuple[int, int], _Connection] = {}
     idle_closed: Dict[Tuple[int, int], Tuple[float, int, int]] = {}
-    crowd_ranges: Dict[int, float] = {}
+    crowd_ranges: Dict[Tuple[int, float], float] = {}
+    pair_reach = (
+        _pair_reach(ble_config)
+        if ble_config is not None and any(loss > 0.0 for _, loss in ble_config.carry_loss_bins) else None
+    )
     coherence_s = ble_config.shadowing_coherence_s if ble_config is not None else 0.0
     fade_memory: Optional[Dict[Tuple[int, int], Tuple[float, float]]] = {} if coherence_s > 0.0 else None
     next_sweep = 0.0
@@ -800,7 +841,7 @@ def network_engine(
             rng=rng,
             event_log=event_log,
         )
-        neighbors_by_node = _compute_neighbors(nodes, grid) if ble_config is not None else None
+        neighbors_by_node = _compute_neighbors(nodes, grid, pair_reach) if ble_config is not None else None
         broadcasts: Dict[int, int] = {}
         if neighbors_by_node is not None:
             routing_algorithm.on_tick(now, neighbors_by_node)
@@ -818,7 +859,7 @@ def network_engine(
         links = (
             _update_connections(
                 now, order, neighbors_by_node, snapshot, routing_algorithm, ble_config, connections, energy_model,
-                idle_closed,
+                idle_closed, pair_reach,
             )
             if neighbors_by_node is not None and not routing_algorithm.advertising_bearer else None
         )
