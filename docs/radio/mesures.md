@@ -164,6 +164,31 @@ avec le shadowing de 4 dB, environ la moitié des ticks y sont en panne
 totale et le débit utile tombe à ~30 % de celui de près. Le débit utile reste
 au-dessus de 90 % jusqu'à ~12 m, 65 % à 20 m (voir §3).
 
+### Position du téléphone (désactivée par défaut)
+
+Le banc a été mesuré téléphone en main. Un téléphone en poche ou dans un
+sac capte moins bien, dans les deux sens. Chaque téléphone tire **une fois**
+où il est porté (`ble.carry_loss_bins`, couples (part, perte en dB)) ; un
+lien paie la perte de ses deux bouts, en plus des corps, et sa portée
+diminue d'autant (`network._pair_reach` : deux téléphones en sac ne se
+connectent pas là où rien ne passerait). Par défaut un seul bac à 0 dB :
+rien ne change, ni les tirages.
+
+| Position | Part | Perte | Portée plein air (50 m en main) |
+| --- | --- | --- | --- |
+| main | 50 % | 0 dB | 50 m |
+| poche | 35 % | 5 dB | ~26 m |
+| sac | 15 % | 10 dB | ~14 m |
+
+| Paramètre | Valeur | Dérivation | Statut |
+| --- | --- | --- | --- |
+| `ble.carry_loss_bins` | `((1.0, 0.0),)` (désactivé) ; à activer : `((0.5, 0.0), (0.35, 5.0), (0.15, 10.0))` | main = référence du banc | **estimé**, à mesurer (§7) avant de l'activer |
+
+Les pertes s'additionnent : deux téléphones en sac perdent 20 dB, soit
+~4 m en plein air. L'effet est fort ; sur un run de test (300 personnes,
+poi, `fresh_spray`, 1200 s, graine 3), la latence moyenne passe de 191 à
+358 s.
+
 ### Recettes
 
 - **Défaut des commandes** : portée selon la densité, rien à ajouter.
@@ -173,6 +198,8 @@ au-dessus de 90 % jusqu'à ~12 m, 65 % à 20 m (voir §3).
   3 m² par personne, 10 m en zone dense) ou `0.4` (37 m et 21 m).
 - **Portée fixe, comme avant** : `--no-body-loss` (30 m), avec
   `--phone-tx-power -15` pour 20 m ou `-18` pour 15 m.
+- **Main, poche, sac** (valeurs estimées) :
+  `--set 'ble.carry_loss_bins=((0.5,0.0),(0.35,5.0),(0.15,10.0))'`.
 
 ## 3. Débit
 
@@ -324,14 +351,18 @@ Par ordre d'importance pour le simulateur :
 1. **Une vraie foule**, les corps répartis sur tout le trajet (sortie
    d'amphi, file de cantine, concert) : portée, exposant et débit. C'est la
    mesure qui manque le plus.
-2. **3 téléphones ou plus** : connexions simultanées (`max_concurrent_links`)
+2. **Main, poche, sac** : les deux téléphones du banc à distance fixe
+   (10 m), l'un en main, puis en poche avant, poche arrière, sac à dos ;
+   RSSI et débit. Une quinzaine de minutes, et c'est ce qui manque pour
+   activer `ble.carry_loss_bins`.
+3. **3 téléphones ou plus** : connexions simultanées (`max_concurrent_links`)
    et débit avec 2 ou 3 voisins. Il faut emprunter des Android (Nearby
    n'existe que sur Android, un émulateur n'a pas de vrai Bluetooth).
-3. **Reconnexion ×10** à 1, 10 et 30 m, pour une distribution du délai de
+4. **Reconnexion ×10** à 1, 10 et 30 m, pour une distribution du délai de
    connexion plutôt qu'une valeur fixe.
-4. **Une passe libre n°3**, sens de la passe n°2 mais port de charge vers le
+5. **Une passe libre n°3**, sens de la passe n°2 mais port de charge vers le
    marcheur : départage l'orientation et le terrain dans les ~11 dB d'écart.
-5. **Usage en festival** : temps écran, messages par heure (relevés
+6. **Usage en festival** : temps écran, messages par heure (relevés
    « Bien-être numérique », sondage).
 
 ## 8. Comparabilité avec les archives

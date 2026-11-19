@@ -25,7 +25,9 @@ Limites connues du simulateur, a traiter dans cet ordre de priorite :
   - la **variabilite** : ~11 dB d'ecart a 1 m entre deux passes (orientation
     du telephone, terrain), un effet lent. Le fading d'un lien a maintenant
     une memoire (`ble.shadowing_coherence_s`, 20 s en ligne de commande,
-    estime) ; il manque un decalage fixe par telephone ;
+    estime) ; le decalage fixe par telephone (main, poche, sac :
+    `ble.carry_loss_bins`) existe mais reste desactive tant qu'il n'est pas
+    mesure ;
   - le **lien fantome** : hors de portee, Nearby ne declare parfois jamais la
     coupure (rien en 300 s) ; les messages confies au lien attendent et
     arrivent d'un coup au retour, au lieu de passer par un autre voisin. Le
@@ -457,6 +459,12 @@ dense du lien qui compte. Portee qui en resulte : 50 m sur un site vide,
 Un script qui construit sa config a la main garde les 30 m fixes s'il
 n'applique pas ces reglages. Mesures, derivations et recettes :
 `docs/radio/mesures.md`.
+
+**Position du telephone** (`ble.carry_loss_bins`, desactivee par defaut) :
+chaque telephone tire une fois s'il est en main, en poche ou dans un sac,
+une perte en dB qui s'ajoute aux deux bouts du lien et reduit sa portee
+(valeurs estimees a activer :
+`--set 'ble.carry_loss_bins=((0.5,0.0),(0.35,5.0),(0.15,10.0))'`).
 
 **Fading log-normal** (`RadioParams.shadowing_std_db`, 4 dB par defaut) :
 la puissance recue n'est pas qu'une fonction deterministe de la distance,
