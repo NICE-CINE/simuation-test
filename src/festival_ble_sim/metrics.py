@@ -52,6 +52,10 @@ class SimulationReport:
     table_bytes: float = 0.0
     control_bytes: float = 0.0
     overhead_bytes: float = 0.0
+    # NICE latency targets: share of the spontaneous messages created that
+    # arrived within 2 min (perfect) and within 10 min (acceptable).
+    delivered_within_120s_ratio: float = 0.0
+    delivered_within_600s_ratio: float = 0.0
 
 
 @dataclass
@@ -146,6 +150,11 @@ class MetricsCollector:
         avg_latency = sum(latencies) / delivered if delivered else 0.0
         p95_latency = latencies[math.ceil(0.95 * delivered) - 1] if delivered else 0.0
         avg_hops = sum(d.hops for d in spontaneous) / delivered if delivered else 0.0
+
+        def within(limit_s: float) -> float:
+            count = sum(1 for latency in latencies if latency <= limit_s)
+            return count / self._messages_created if self._messages_created else 0.0
+
         # Extra transmissions per delivered message, as in The ONE: a
         # single-hop delivery with no other copy scores 0. Counted in
         # attempts, so resends on a lossy link count too.
@@ -192,6 +201,8 @@ class MetricsCollector:
             table_bytes=self._overhead_bytes["table"],
             control_bytes=self._overhead_bytes["control"],
             overhead_bytes=all_bytes / all_delivered if all_delivered else 0.0,
+            delivered_within_120s_ratio=within(120.0),
+            delivered_within_600s_ratio=within(600.0),
         )
 
 
@@ -205,6 +216,8 @@ def format_report(report: SimulationReport) -> str:
         f"Taux de livraison         : {report.delivery_ratio * 100:.2f} %\n"
         f"Latence moyenne           : {report.avg_latency_s:.1f} s\n"
         f"Latence p95               : {report.p95_latency_s:.1f} s\n"
+        f"Livres en <= 2 / 10 min   : {report.delivered_within_120s_ratio * 100:.2f} %"
+        f" / {report.delivered_within_600s_ratio * 100:.2f} %\n"
         f"Nombre moyen de sauts     : {report.avg_hops:.2f}\n"
         f"Reponses creees / livrees : {report.replies_created} / {report.replies_delivered}"
         f" ({report.reply_delivery_ratio * 100:.2f} %)\n"

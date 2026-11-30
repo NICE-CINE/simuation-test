@@ -17,7 +17,10 @@ from festival_ble_sim.routing.base import RoutingAlgorithm
 from festival_ble_sim.simulation import run_simulation
 
 HEADERS = ["variant", "seed", "beacons"] + REPORT_FIELDS + ["wall_s"]
-SUMMARY_FIELDS = ["delivery_ratio", "avg_latency_s", "p95_latency_s", "overhead", "overhead_bytes", "packet_loss_count", "total_mesh_energy_consumed_mah"]
+SUMMARY_FIELDS = [
+    "delivery_ratio", "delivered_within_120s_ratio", "delivered_within_600s_ratio", "avg_latency_s", "p95_latency_s",
+    "overhead", "overhead_bytes", "packet_loss_count", "total_mesh_energy_consumed_mah", "avg_algo_energy_consumed_mah",
+]
 DEFAULT_VARIANTS = [
     "",
     "purge_delivered=0",
