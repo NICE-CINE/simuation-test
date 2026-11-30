@@ -45,113 +45,116 @@ sera `docs/algorithmes/specs/DASF-V-V2.md`, qui le dira dans son bandeau.
 
 ## Diagnostic
 
-### Ce que fait la v1, lu dans le code
+Sources des chiffres : baseline v1 de réglage
+`archives/2026-11-30_12-08-26_comparaison_small.csv` (graines 1 à 4, code
+`f3dafcc`, `dirty` False ; analyse dans
+`docs/resultats/2026-11-30-baseline-v1.md`) et run de diagnostic `dasfv` v1
+instrumenté, graine 1 (`diag_dasfv.py`, sortie `diag_dasfv_s1.json`, non
+archivée). Contrôle de non-perturbation : le rapport du run de diagnostic est
+identique, champ par champ, à la ligne `dasfv` graine 1 de la baseline
+(livraison 0,913973, sauts 8,486, overhead 42,23, énergie algo 41,33
+mAh/tél.).
+
+### Chiffres de la baseline v1 (scénario de réglage)
+
+| Graine | Livraison (%) | ≤ 2 min (%) | ≤ 10 min (%) | Latence moy. (s) | p95 (s) | Sauts | Overhead | Énergie algo (mAh/tél.) |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 91,40 | 27,5 | 74,7 | 355 | 1 165 | 8,49 | 42,23 | 41,33 |
+| 2 | 91,00 | 27,6 | 72,4 | 376 | 1 278 | 8,50 | 40,76 | 40,67 |
+| 3 | 91,62 | 25,0 | 73,5 | 363 | 1 159 | 8,54 | 40,15 | 41,05 |
+| 4 | 93,14 | 29,9 | 76,0 | 349 | 1 138 | 8,46 | 41,51 | 41,47 |
+| Moy. ± IC 95 % | 91,8 ± 1,5 | 27,5 ± 3,2 | 74,1 ± 2,5 | 361 ± 19 | 1 185 ± 101 | 8,50 ± 0,05 | 41,16 ± 1,43 | 41,13 ± 0,56 |
+
+Les connexions font 99,6 % de l'énergie algo ; aucune éviction de tampon.
+Marge jusqu'à 100 % : 6,86 à 9,00 points selon la graine, donc le critère
+(+1 point sur chaque graine) est atteignable. Pour comparaison, `spray_wait`
+livre 91,4 ± 1,1 %, `tide` 99,3 %, `horizon` 99,2 %, `gossip_a` 99,6 %.
+
+### Ce que fait la v1 (code et diagnostic, graine 1)
 
 `src/festival_ble_sim/routing/dasfv.py`, `network._wanted`,
 `network._update_connections`.
 
-1. **Dans la foule, le budget tombe à 2 à 4 copies.** Le budget initial est
-   `clamp(round(8 · sqrt(20 / densité)), k_min, l_max)`, la densité étant le
-   nombre de téléphones à portée vus sur 10 s. En zone dense (70 % des
-   gens sur 15 % du site, 1 000 téléphones avec l'appli), un téléphone en
-   entend de l'ordre de la centaine : `8 · sqrt(20 / 100)` = 3,6, soit 4
-   copies, et au-delà de ~205 voisins le calcul donne 2 (`k_min`). Un ou deux
-   sprays, puis chaque copie est en phase focus. `spray_wait` (8 copies fixes)
-   livre autant que `dasfv` sur la graine 1 (91,7 % contre 91,4 %), et le
-   faisait mieux avec l'ancienne radio (92,7 % contre 88,6 %, 5 graines).
-   Distribution réelle des budgets : `[À CHIFFRER : diagnostic]`.
+1. **Le budget initial est petit, mais `k_min` ne joue presque jamais.** Le
+   budget vaut `clamp(round(8 · sqrt(20 / densité)), k_min, l_max)`, la
+   densité étant le nombre de téléphones à portée vus sur 10 s. Sur les
+   4 243 budgets calculés au cours du run (réponses et relances comprises) :
+   2 copies pour 1,1 %, 3 pour 36,3 %, 4 pour 24,6 %, 5 pour 16,6 % ; médiane
+   4, et 92,0 % sous 8. Le plancher `k_min` = 2 ne mord donc que sur 1,1 %
+   des messages : c'est la règle en racine carrée qui donne 3 à 5 copies.
+   `k_min=4` relèverait 37,4 % des budgets d'une ou deux copies ; `k_min=8`
+   en relèverait 92,0 %. Les messages perdus avaient un peu moins de copies
+   au plus fort (médiane 3, p75 4) que les livrés (médiane 4, p75 5).
 
 2. **Les copies errent autour de la destination jusqu'à la limite de sauts.**
-   Vérifié dans le code :
    - `network._wanted` traite la livraison (`contact.id == dst_id`) *avant*
      `hop_limit_reached()` : avec `message_ttl_hops` = 8, une copie peut faire
-     8 relais puis la livraison, soit 9 sauts au plus. Les 8,65 sauts moyens
-     du rapport de phase 1 (ancienne radio) impliquent qu'au moins 65 % des
-     livraisons font 9 sauts : les copies utilisent tous leurs relais.
+     8 relais puis la livraison, soit 9 sauts au plus.
+   - **88,6 % des livraisons font 9 sauts** (1 553 sur 1 753) ; sauts moyens
+     8,46 à 8,54 selon la graine.
    - La branche « relais à 2 sauts » de `decide` donne la copie à tout
      contact qui a vu la destination dans les 5 dernières secondes, **sans
      regarder si le porteur la voit lui-même**. Avec 1 jeton, la copie est
-     *déplacée* (`on_forward` vide le tampon du porteur). Le nouveau porteur
-     voit lui aussi la destination, et ses autres contacts aussi : la copie
-     repart au tick suivant (1 s), sur une connexion déjà prête.
-   - Livrer, en revanche, demande une connexion avec la destination :
-     12 s d'établissement (`connection_setup_s`), un lien libre parmi les 6
-     de chaque côté. Le porteur qui vient de recevoir la copie ouvre cette
-     connexion (`select_links` par défaut : destinations d'abord), mais la
-     copie part avant qu'elle soit prête. La copie fait donc ses 8 relais en
-     ~8 s autour de la destination, puis attend, bloquée, chez le dernier
-     porteur. Si ce dernier s'éloigne (mobilité de groupe), elle n'est plus
-     livrée que par un contact direct.
-   - Même chose en phase spray (jetons > 1) : chaque contact qui a vu la
-     destination reçoit une copie à 1 jeton. Plusieurs copies se pressent
-     autour de la destination et réclament ses 6 liens.
-   - La branche focus a le même défaut près de la destination (`u_contact >
-     u_holder + delta` sans condition sur ce que voit le porteur), mais elle
-     est bornée par le gradient (+0,1 par saut) ; le relais à 2 sauts ne
-     l'est pas.
+     *déplacée* (`on_forward` vide le tampon du porteur), sur une connexion
+     déjà prête, et repart au tick suivant (1 s) chez un autre voisin de la
+     destination. **Sur 80 619 relais à 2 sauts, 67 996 (84,3 %) partent d'un
+     porteur qui entendait déjà la destination.** Ils croissent avec le saut
+     (4 133 au saut 1, 13 320 au saut 8) : une même copie enchaîne les
+     relais. À titre de comparaison, le focus fait 34 886 relais, dont
+     2 690 (7,7 %) seulement depuis un porteur qui entend la destination, et
+     le spray 12 313 (388).
+   - Livrer, en revanche, demande une connexion avec la destination : 12 s
+     d'établissement (`connection_setup_s`), un lien libre parmi les 6 de
+     chaque côté. Le porteur qui reçoit la copie ouvre cette connexion
+     (`select_links` : destinations d'abord), mais la copie repart avant
+     qu'elle soit prête. **Entre le premier tick où un porteur a la
+     destination à portée et la livraison, il s'écoule 89 s en médiane**
+     (p25 33 s, p75 233 s, p95 815 s), contre 12 s pour une connexion. D'où
+     une part livrée en 2 min de 27,5 % seulement.
+   - Coût : chaque changement de porteur abandonne une connexion ouverte vers
+     la destination (12 s d'établissement facturées aux deux bouts) ; les
+     connexions font 99,6 % de l'énergie algo.
 
-   Coût : chaque changement de porteur abandonne une connexion ouverte vers
-   la destination (12 s d'établissement facturées aux deux bouts, puis
-   30 s d'inactivité) ; les connexions font 85 à 99 % de l'énergie algo
-   (`CLAUDE.md`). Part des relais faits alors que le porteur voyait déjà la
-   destination, et sauts des livraisons dans le nouveau simulateur :
-   `[À CHIFFRER : diagnostic]`. Seul indice pour l'instant, sur le run
-   jouet du test d'équivalence (60 personnes, 600 s, config neutre,
-   `random_waypoint` : rien de représentatif) : la v2 provisoire
-   (H1 + H2 + H3) y fait 3,7 sauts par livraison contre 5,6 pour la v1,
-   avec un overhead de 25,9 contre 36,0.
+3. **Les pertes : surtout des messages restés à portée de leur
+   destination.** 165 messages perdus sur 1 918 (8,6 %) :
+   - 130 (78,8 %) : un porteur a eu la destination à portée pendant la vie du
+     message, 148 ticks en médiane (p25 56, p75 261) ; au dernier relevé, 76
+     avaient encore des copies vivantes et 54 n'avaient plus que des copies
+     bloquées par la limite de sauts. Ce sont les victimes directes du
+     diagnostic 2 : la copie ne reste jamais 12 s chez un même porteur
+     proche de la destination, puis s'arrête à 8 relais là où elle se
+     trouve.
+   - 34 (20,6 %) : aucune copie n'a jamais eu la destination à portée,
+     copies vivantes jusqu'à l'expiration (budget trop petit ou copies mal
+     placées ; rien ne les relance).
+   - 1 : destination jamais active (départ, churn). Aucun message perdu
+     faute d'avoir quitté la source, aucune éviction.
 
-3. **Rien ne reprend un message dont les copies se sont perdues.** Une fois
-   les jetons distribués, la source ne fait plus rien, même sans accusé de
-   livraison après 10 ou 20 min. `tide`, qui réinjecte des jetons à la
-   source tant que l'ack n'est pas revenu (et donne une copie à chaque
-   voisin qui voit la destination, sans la laisser repartir), livre 99,3 %
-   sur la graine 1, contre 91,4 % pour `dasfv`. Répartition des pertes
-   (destination partie, copies bloquées par la limite de sauts, copies
-   vivantes jamais à portée de la destination) : `[À CHIFFRER :
-   diagnostic]`.
+   Le relais à 2 sauts explique donc jusqu'à 6,8 points de livraison sur la
+   graine 1 (130 / 1 918), et le manque de copies ou de relance au plus
+   1,8 point (34 / 1 918).
+
+Indice secondaire, sur le run jouet du test d'équivalence (60 personnes,
+600 s, config neutre, `random_waypoint` : rien de représentatif) : la v2
+provisoire (H1 + H2 + H3) y fait 3,7 sauts par livraison contre 5,6 pour la
+v1, avec un overhead de 25,9 contre 36,0.
 
 ### Ce que changent la nouvelle radio et la perte de port
 
 - **PR #51.** La portée dépend de la foule (50 m en plein air, ~30 m à
-  3 m²/personne, ~15 m en zone dense) : la densité vue par `dasfv` et la
-  fenêtre « a vu la destination » couvrent moins de monde au centre de la
-  foule. L'aléa est corrélé sur 20 s : un lien en panne le reste plusieurs
-  ticks, une connexion n'est pas fermée par une panne. Les acks sont
-  facturés (210 o, temps d'antenne des deux radios). Un voisin fermé pour
-  inactivité n'est rappelé qu'après 5 min s'il n'y a rien de nouveau
-  (`reconnect_backoff_s`) : un porteur en phase focus rencontre moins de
-  nouveaux pairs utiles.
+  3 m²/personne, ~15 m en zone dense). L'aléa est corrélé sur 20 s : un lien
+  en panne le reste plusieurs ticks, une connexion n'est pas fermée par une
+  panne. Les acks sont facturés (210 o, temps d'antenne des deux radios). Un
+  voisin fermé pour inactivité n'est rappelé qu'après 5 min s'il n'y a rien
+  de nouveau (`reconnect_backoff_s`). Le défaut du relais à 2 sauts existait
+  avec l'ancienne radio (8,65 sauts, rapport de phase 1) ; il est aussi net
+  avec la nouvelle (8,50).
 - **Adoption 0,25.** Un quart des gens portent l'appli : moins de voisins,
-  donc des budgets un peu plus grands, mais aussi moins de relais.
+  donc des budgets un peu plus grands (médiane 4), mais aussi moins de
+  relais.
 - **PR #52.** La moitié des téléphones perdent 5 ou 10 dB : leurs liens sont
-  plus courts, la portée d'une paire dépend des deux bouts. Une copie
-  déplacée vers un téléphone dans un sac atteint moins bien la destination ;
-  la v1 ne le sait pas (elle ne lit ni RSSI ni perte de port), la v2 non
-  plus.
-
-### Chiffres de la baseline v1 (scénario de réglage)
-
-`[À CHIFFRER : baseline]` — graines 1 à 4 : `delivery_ratio`,
-`delivered_within_120s_ratio`, `delivered_within_600s_ratio`,
-`avg_latency_s`, `p95_latency_s`, `avg_hops`, `overhead`,
-`avg_algo_energy_consumed_mah`, `total_connection_energy_consumed_mah`,
-`wall_s`. Seul chiffre connu : graine 1, livraison 91,4 % (run de mesure, non
-archivé).
-
-### Run de diagnostic demandé
-
-Script hors dépôt `diag_dasfv.py` (scratchpad de la session) : un run `dasfv`
-v1 instrumenté, graine 1, scénario de réglage. Il mesure les budgets
-initiaux, les relais par raison (spray, spray_mule, two_hop, focus,
-mule_replicate) selon que le porteur voyait ou non la destination, les sauts
-des livraisons (part à 9 sauts), l'attente entre la première fois qu'un
-porteur a la destination à portée et la livraison, et classe chaque message
-perdu (destination jamais active, message jamais sorti de la source, un
-porteur a eu la destination à portée, jamais à portée) avec l'état de ses
-copies au dernier relevé (aucune, toutes bloquées par la limite de sauts,
-vivantes). Les hypothèses ci-dessous ne dépendent pas de ce run pour être
-testées ; il sert à vérifier le mécanisme de H1 et à chiffrer ce document.
+  plus courts, la portée d'une paire dépend des deux bouts. La v1 ne le sait
+  pas (elle ne lit ni RSSI ni perte de port), la v2 non plus.
 
 ### Limites de réalisme héritées de la v1 (non corrigées)
 
@@ -168,7 +171,7 @@ n'ajoute aucune lecture de ce genre.
 Chaque idée est un paramètre du constructeur de `DasfVV2Routing`. Sa valeur
 « v1 » redonne exactement le comportement de `dasfv` (test d'équivalence sur
 un run complet). Les défauts de `DasfVV2Routing` sont les valeurs v2
-(provisoirement : toutes les idées activées, H4 exclue), pour que
+(provisoirement : toutes les idées activées), pour que
 `scripts/sweep_routing.py` puisse les couper une à une.
 
 ### H1 — Garder la copie quand on entend soi-même la destination
@@ -184,10 +187,16 @@ un run complet). Les défauts de `DasfVV2Routing` sont les valeurs v2
   reprennent. Une copie reçue par relais à 2 sauts s'arrête donc chez le
   premier porteur qui entend la destination : c'est le gradient « âge de la
   dernière rencontre » de FRESH appliqué au dernier saut.
-- **Effet attendu :** sauts moyens nettement plus bas (vers 2 à 4 au lieu de
-  ~8,6), moins de connexions ouvertes pour rien, donc énergie algo en baisse ;
-  livraison en hausse si une part des pertes vient de copies bloquées à la
-  limite de sauts loin de la destination. `[À CHIFFRER : diagnostic]`.
+- **Effet attendu :** vise directement 84,3 % des relais à 2 sauts (67 996
+  sur 80 619 partent d'un porteur qui entend la destination) et la classe de
+  pertes principale : 130 des 165 messages perdus sur la graine 1 (6,8 points)
+  ont eu un porteur à portée de leur destination, 148 ticks en médiane. Une
+  copie qui reste 12 s chez un tel porteur peut être livrée : gain attendu de
+  plusieurs points de livraison, sauts moyens nettement sous 8,5 (88,6 % des
+  livraisons à 9 sauts aujourd'hui), attente après la première mise à portée
+  (89 s en médiane) ramenée vers le temps d'une connexion, donc part livrée
+  en 2 min (27,5 %) en hausse, et moins d'établissements de connexion pour
+  rien, donc énergie algo en baisse.
 - **Risque :** la destination est entendue mais n'a pas de lien libre (ses
   6 liens sont pris) ou le lien est en panne prolongée (aléa corrélé 20 s) ;
   la v1 aurait passé la copie à un voisin peut-être déjà connecté à la
@@ -212,13 +221,17 @@ un run complet). Les défauts de `DasfVV2Routing` sont les valeurs v2
 - **Paramètre :** `k_min: int` (existe déjà dans la v1) ; v1 `2`, v2
   provisoire `4`, variante `8`. Repris du sweep interrompu du 22 nov.
   (`archives/2026-11-22_14-23-59_sweep_dasfv.json` : `k_min=4`, `k_min=8`).
-- **Mécanisme :** dans une foule, le budget vaut 2 à 4 (diagnostic 1).
-  Avec `k_min=4`, plus aucun budget sous 4 copies ; avec `k_min=8`, plus
-  aucun sous 8, comme `spray_wait`. Sous 20 voisins, le budget dépasse
-  déjà 8 et rien ne change.
+- **Mécanisme :** le budget médian est de 4 copies, 37,4 % des budgets
+  valent 2 ou 3, 92,0 % sont sous 8 (diagnostic 1). Avec `k_min=4`, plus
+  aucun budget sous 4 ; avec `k_min=8`, plus aucun sous 8, comme
+  `spray_wait`.
 - **Effet attendu :** plus de copies indépendantes, donc plus de chances
-  qu'une croise la destination ; `spray_wait` à 8 copies fait au moins
-  aussi bien que `dasfv` dans les deux simulateurs.
+  qu'une croise la destination. La classe de pertes visée est petite :
+  34 messages sans aucune copie jamais à portée de la destination
+  (1,8 point sur la graine 1), et les perdus avaient à peine moins de copies
+  que les livrés (médiane 3 contre 4). Gain attendu modeste, surtout en
+  complément de H1 ; `k_min=4` ne change que 37 % des budgets, d'où la
+  variante `k_min=8`.
 - **Coût radio/énergie :** chaque spray en plus est un transfert de données,
   et le plus souvent une connexion de plus (12 s d'établissement aux deux
   bouts, puis maintien), facturés par le moteur, plus la table
@@ -244,9 +257,13 @@ un run complet). Les défauts de `DasfVV2Routing` sont les valeurs v2
   la réinjection avec), elle ajoute à ses jetons un budget neuf calculé sur
   sa densité du moment (au moins `k_min`), borné par `l_max`.
 - **Effet attendu :** rattrape les messages dont toutes les copies se sont
-  perdues ou bloquées (diagnostic 3), surtout la queue de distribution
-  (p95, part livrée en 10 min). La source garde aussi sa chance de livrer
-  elle-même si elle recroise la destination.
+  perdues ou bloquées (diagnostic 3) : les 34 messages jamais à portée
+  (1,8 point) et les 54 dont les copies étaient toutes bloquées par la
+  limite de sauts (2,8 points), puisque les copies réinjectées repartent de
+  la source avec tout leur budget de sauts. Surtout la queue de
+  distribution (p95 de 1 185 s, part livrée en 10 min de 74,1 %). La source
+  garde aussi sa chance de livrer elle-même si elle recroise la
+  destination.
 - **Coût radio/énergie :** des sprays en plus, seulement pour les messages
   sans ack après 3 puis 10 min, facturés comme H2 ; la copie vide de la
   source figure dans ses résumés (4 o par id, facturés par le moteur).
@@ -260,25 +277,13 @@ un run complet). Les défauts de `DasfVV2Routing` sont les valeurs v2
   (`TideRouting._maybe_reinject`, calendrier différent et budget recalculé
   sur la densité).
 
-### H4 — Hystérésis du focus plus forte
-
-- **Paramètre :** `delta: float` (existe déjà dans la v1) ; v1 `0.1`,
-  variante `0.2`. Reprise du sweep du 22 nov. Pas activée dans les défauts
-  provisoires : testée seule et ajoutée à toutes les autres.
-- **Mécanisme :** une copie seule ne passe à un contact que si son utilité
-  PRoPHET dépasse celle du porteur de 0,2 au lieu de 0,1.
-- **Effet attendu :** moins de déplacements focus, donc moins de sauts et
-  de connexions ; effet sur la livraison incertain (un focus moins réactif).
-  Sert aussi de témoin « bon marché » pour H1 : si H4 seule rapporte autant
-  que H1, la règle nouvelle n'est pas nécessaire.
-- **Coût :** aucun en plus (moins de transferts). **RAM :** aucune.
-  **Oracle :** non.
-- **Références :** T. Spyropoulos, K. Psounis, C. S. Raghavendra, *Spray and
-  Focus: Efficient Mobility-Assisted Routing for Heterogeneous and
-  Correlated Mobility*, IEEE PerCom Workshops, 2007 (seuil d'utilité du
-  focus).
-
 ### Pistes écartées
+
+- **H4 du premier jet, hystérésis du focus plus forte** (`delta=0.2`, du
+  sweep du 22 nov.) : retirée après le diagnostic. Le focus ne fait que
+  2 690 relais depuis un porteur qui entend la destination (contre 67 996
+  pour le relais à 2 sauts), H1 les bloque déjà, et aucune classe de pertes
+  ne le met en cause. Économise 8 runs.
 
 - **Transitivité PRoPHET** (`enable_transitivity=True`) : la v1 l'applique
   dans `on_tick` à toute paire à portée, même sans connexion, en lisant tout
@@ -294,21 +299,23 @@ un run complet). Les défauts de `DasfVV2Routing` sont les valeurs v2
 
 ## Méthode
 
-1. Implémenter H1 et H3 dans `DasfVV2Routing` (H2 et H4 sont des
-   paramètres existants), avec un test d'équivalence v1 et un test
-   unitaire par idée.
+1. Implémenter H1 et H3 dans `DasfVV2Routing` (H2 est un paramètre
+   existant), avec un test d'équivalence v1 et un test unitaire par idée.
 2. Un seul sweep d'ablation `scripts/sweep_routing.py --algorithm dasfv_v2`
-   sur les graines 1 à 4 : v1, chaque idée seule, toutes, toutes moins une,
-   plus `k_min=8` et `delta=0.2` sur la combinaison (12 variantes, 48 runs).
-   La variante v1 doit retrouver ligne à ligne la baseline `dasfv`
-   (contrôle de déterminisme).
+   sur les graines 1 à 4 : v1, chaque idée seule (H2 avec `k_min` 4 et 8),
+   toutes, toutes moins une, et la combinaison avec `k_min=8`
+   (10 variantes, 40 runs). La variante v1 doit retrouver ligne à ligne la
+   baseline `dasfv` (contrôle de déterminisme).
 3. Règle fixe (plan, Task 6) : une idée est candidate si elle passe seule
    contre la v1 ; la combinaison des candidates doit passer contre la v1, et
    aucune candidate ne doit faire perdre plus d'1 point à la combinaison.
 4. Les idées rejetées sont **retirées du code** ; les retenues deviennent les
    défauts de `dasfv_v2`. Si aucune ne passe, `dasfv_v2` n'est pas créé
    (seule l'archive du sweep est commitée, avec ce résultat négatif).
-5. Validation sur les graines 42 1 2 3, adoption 0,5 : v2 contre v1.
+5. Validation sur les graines 42 1 2 3, adoption 0,5 : `dasfv_v2` seul
+   (4 runs), comparé à la baseline v1 de validation que l'orchestrateur
+   fait tourner (`dasfv` v1 : 84,1 % sur la graine 1, 1 h 33 par run,
+   RSS < 1 Go).
 
 ## Hors périmètre
 

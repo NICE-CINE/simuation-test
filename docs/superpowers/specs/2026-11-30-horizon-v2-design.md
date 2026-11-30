@@ -1,26 +1,30 @@
 # HORIZON v2 — design
 
 > **Statut** : spec de la phase 2 de la mission « v2 de 5 algorithmes »
-> (30 nov. 2026), branche `feat/algos-v2`. Aucun code n'est encore écrit ;
-> le plan d'implémentation est
-> `docs/superpowers/plans/2026-11-30-horizon-v2.md`. Les chiffres marqués
-> `[À CHIFFRER : baseline]` attendent la baseline v1 en cours sur la VM
-> (scénario de réglage, graines 1 à 4) ; ceux marqués
-> `[À CHIFFRER : diag]` attendent le run instrumenté du §2.4.
+> (30 nov. 2026), branche `feat/algos-v2`. Le plan d'implémentation est
+> `docs/superpowers/plans/2026-11-30-horizon-v2.md`.
+>
+> **Résultat (phase 2b, même jour) : le critère est hors d'atteinte, aucun
+> code n'est écrit.** `horizon` v1 livre déjà 99,2 % sur les graines de
+> réglage : un gain de plus d'un point est arithmétiquement impossible
+> (§2.2). Le diagnostic (§2.3) et les hypothèses (§3) restent comme
+> référence, avec ce qu'elles pourraient apporter sur d'autres métriques
+> (part livrée en ≤ 2 min, énergie algo, temps de calcul) si l'utilisateur
+> change de critère.
 
 ## Objectif
 
 Une v2 de `horizon`, `horizon_v2`, qui livre plus que la v1 sur le scénario
 de réglage, sans dépasser ses garde-fous d'overhead et d'énergie, et sans
-être plus lente à simuler : `horizon` est déjà le plus lent des cinq
-algorithmes de la mission (≈ 1 h 30 par run de réglage, 4 h ou plus en
-validation).
+être plus lente à simuler : `horizon` est le plus lent des cinq algorithmes
+de la mission (1 h 34 par run de réglage, 5 h 11 en validation, §2.2).
 
-`horizon_v2` est une sous-classe de `HorizonRouting`
+`horizon_v2` serait une sous-classe de `HorizonRouting`
 (`src/festival_ble_sim/routing/horizon_v2.py`), enregistrée sous son propre
 nom dans `routing/registry.py`. `horizon.py` et `fresh_spray.py` ne
-changent pas. Chaque idée est un paramètre du constructeur ; désactivées,
-elles redonnent la v1 au message près (test d'équivalence).
+changeraient pas. Chaque idée serait un paramètre du constructeur ;
+désactivées, elles redonneraient la v1 au message près (test
+d'équivalence).
 
 ## 1. Critères de décision
 
@@ -59,135 +63,130 @@ Identiques pour les cinq algorithmes de la mission :
   0 dB). La moitié des téléphones perdent 5 ou 10 dB, et leur portée
   baisse d'autant.
 
-### 2.2 Ce que disent les anciens résultats (ancienne radio, à titre indicatif)
+### 2.2 Baseline v1 et plafond
 
-Rapport de phase 1 (`docs/resultats/2026-11-30-resultats-tests.md`, fusion
-du 28 oct., 4 000 téléphones, 12 600 s, 5 graines, avant les PR #51 et
-#52 : chiffres **non comparables** aux nouveaux, utiles pour le diagnostic) :
+Source : `archives/2026-11-30_12-08-26_comparaison_small.csv` (code
+`f3dafcc`, `dirty` = False), analysée dans
+`docs/resultats/2026-11-30-baseline-v1.md` (moyenne ± demi-largeur de
+l'IC à 95 %, graines 1 à 4).
 
-| | `horizon` | `spray_wait` | `gossip_a` |
+| `horizon` v1 | g1 | g2 | g3 | g4 | Moyenne |
+|---|---|---|---|---|---|
+| Livraison (%) | 99,17 | 99,16 | 99,08 | 99,36 | 99,2 ± 0,2 |
+| Plafond `100 − livraison` (points) | 0,83 | 0,84 | 0,92 | 0,64 | 0,81 |
+
+Autres colonnes (moyennes) : ≤ 2 min 30,5 ± 1,8 %, ≤ 10 min
+97,4 ± 0,4 %, latence moyenne 198 ± 10 s, p95 442 ± 36 s, 4,10 sauts,
+overhead 184,7 ± 8,7, énergie algo 43,01 ± 0,94 mAh par téléphone (dont
+90,8 % pour les connexions), 211 ± 255 évictions, réponses livrées à
+98,8 %.
+
+**Le plafond est sous 1 point sur chaque graine** (0,64 à 0,92) : aucune
+idée ne peut passer le critère. Il est même plus bas en pratique : sur la
+graine 1, 11 des 16 messages non livrés ont un destinataire parti du site
+(§2.3, point f), donc au plus 5 messages (0,26 point) sont récupérables.
+
+Validation (adoption 0,5, graine 1, information de l'orchestrateur) :
+`horizon` v1 livre 98,1 %, en 5 h 11 par run (en partie avec le CPU de la
+VM surchargé), pic RSS < 1 Go.
+
+### 2.3 Ce que le diagnostic apprend
+
+Source : run instrumenté de la graine 1 (script
+`/private/tmp/claude-501/-Users-nils-Desktop-IMT-simu/d688bae3-7d71-4a8b-8460-ef8911afc765/scratchpad/diag_horizon.py`,
+sortie `…/scratchpad/diag_out/diag_horizon_s1.json`, lancé sur la VM par
+l'orchestrateur, hors dépôt et non archivé). Les sondes sont en lecture
+seule : son rapport est identique, colonne par colonne, à la ligne
+`horizon` graine 1 de la baseline (vérifié : livraison 0,99166, latence
+189,7 s, overhead 191,67, 169 évictions, 22 941 143 pertes, énergie algo
+42,892 mAh). Run de 5 645 s (1 h 34), sondes comprises.
+
+**(a) Les annonces prennent un tiers du budget radio.** La réception des
+vecteurs occupe **30,6 %** du temps d'antenne de tous les téléphones,
+tous ticks confondus. 723 865 annonces émises (1,19 Go) ont donné
+38,2 Go de réception. Sur 52,9 millions de réceptions attendues (voisins
+actifs des annonces émises), 23,2 millions (44 %) arrivent, 22,9 millions
+sont perdues sur le canal (`packet_loss_count`, presque entièrement des
+annonces), et ~6,8 millions (13 %) sont sautées faute de budget chez le
+récepteur. Les octets d'annonce émis (`control_bytes` = 764 Mo dans la
+fenêtre mesurée) font la moitié des octets de données (1 573 Mo).
+
+**(b) Les vecteurs sont presque tous tronqués, et le champ manque la
+majorité des routes.** 99,0 % des annonces construites (797 553 sur
+805 537) dépassent le plafond de 183 entrées ; 43 % des vecteurs avant
+troncature dépassent 400 entrées, et leur profondeur est de 3 sauts (72 %)
+ou 4 (28 %). Après troncature (plus proches d'abord, puis identifiant), le
+champ ne sait rien de la destination pour **64 %** des porteurs situés à
+2 à 5 sauts réels d'elle (28 749 cas sur 45 045, sonde BFS toutes les
+300 s), contre 0,1 % à 1 saut. Voisins entendus par annonceur : 25 à 99
+pour l'essentiel (0-24 : 16 % ; 25-49 : 27 % ; 50-74 : 29 % ; 75-99 :
+27 % ; 100 et plus : 0,4 %).
+
+**(c) La latence ≤ 2 min reste faible.** 31,8 % des messages créés
+livrés en ≤ 2 min sur la graine 1 (30,5 ± 1,8 % en moyenne), contre
+53,2 % pour `tide` et 49,2 % pour `gossip_a` (baseline). À 10 min, 97,5 %
+sont livrés. C'est la seule métrique NICE où `horizon` a de la marge.
+
+**(d) Le tirage attend.** Pour les copies qui ont un prochain saut,
+`decide` renvoie `IGNORE` en attendant ce saut 73,4 millions de fois,
+contre 201 078 tirages décidés (139 075 réussis). Dans 3,9 % de ces
+attentes seulement (2,85 millions), le contact connecté était lui aussi
+plus près du destinataire.
+
+**(e) La réserve de sauts bloque beaucoup de réplications.** 161,8
+millions d'`IGNORE` viennent de la réserve (`hops ≥ ttl_hops − 5`) ; dans
+39 % d'entre eux (63,7 millions), `fresh_spray` aurait transmis. Ce
+blocage ne coûte pas de livraison (point f) ; il limite l'overhead.
+
+**(f) Aucune perte par éviction.** 168 évictions sur le run (3 de messages
+propres, 0 de copie à plusieurs jetons). Des 16 messages spontanés non
+livrés, aucun n'a perdu ses copies avant le TTL : 11 ont un destinataire
+parti du site, 5 un destinataire présent jamais atteint.
+
+**(g) Coût de calcul.** Les hooks de l'algorithme prennent 3 215 s sur
+5 645 (57 %) : `control_broadcasts` (reconstruction et tri des vecteurs)
+1 737 s (31 %), `decide` 1 316 s (23 %), `select_links` 83 s,
+`on_tick` 46 s, `on_control_received` 34 s. Les 52,9 millions de tirages
+de perte du moteur pour les annonces ne sont pas comptés dans ces
+chiffres.
+
+**(h) Énergie.** Énergie algo 42,9 mAh par téléphone, dont 38,9 pour les
+connexions. Il reste 4,0 mAh (9 %) pour l'émission et la réception, dont
+la réception des annonces est la plus grosse part en octets (38,2 Go
+contre 1,6 Go de données).
+
+### 2.4 Lecture du code (avant le diagnostic)
+
+Mécanismes que le diagnostic chiffre ci-dessus :
+
+- Chaque récepteur à portée paie la taille de l'annonce sur son budget de
+  31 000 o par tick **avant** le tirage de perte
+  (`network._send_control_broadcast`) : une annonce perdue coûte quand
+  même son temps d'antenne, et la réception est sautée (sans compter de
+  perte) quand le budget ne suffit plus.
+- La troncature trie sur `(sauts, identifiant)` : à saut égal, les petits
+  identifiants passent et les grands ne sont jamais annoncés au-delà du
+  premier saut.
+- `decide` ne tire une copie que vers le **meilleur** prochain saut, qui
+  peut ne pas avoir de liaison prête (6 places, 12 s d'établissement).
+- Hors tirage, une copie à `hops ≥ ttl_hops − horizon_hops` = 3 ne se
+  réplique plus.
+- `_next_hop` départage les voisins à distance égale par la distance réelle
+  (`node.position`) : héritée telle quelle, c'est l'équivalent d'un RSSI
+  mesuré sur l'annonce reçue.
+
+## 3. Hypothèses (pour référence)
+
+Aucune ne peut passer le critère de livraison (§2.2). Le tableau dit ce que
+chacune pourrait apporter si l'utilisateur fixe un autre critère.
+
+| Idée | Paramètre (valeur v1) | Ce que dit le diagnostic | Gain possible hors livraison |
 |---|---|---|---|
-| Livraison | 91,8 ± 0,5 % | 92,7 ± 0,5 % | 98,8 ± 0,1 % |
-| Latence moyenne / p95 | 449 s / 1 062 s | 365 s / 1 152 s | 120 s / 295 s |
-| Sauts | 3,69 | 2,35 | 3,25 |
-| Overhead | 474 | 8,8 | 440 |
-| Évictions de tampon | 1 780 069 | 0 | 2 412 |
-| Réceptions de diffusion perdues | 215 048 899 | 0 | 0 |
-| Borne basse de la part livrée en ≤ 10 min | 23,2 % | 36,4 % | 93,8 % |
-
-Trois signaux : la latence moyenne la plus haute des sept premiers malgré
-un gradient censé la réduire ; 215 millions de réceptions de vecteurs
-perdues par run (15 901 par message livré) ; près de 1,8 million
-d'évictions de tampon par run.
-
-### 2.3 Mécanismes (lecture du code, calculs sur le scénario de réglage)
-
-**(a) Les annonces mangent le budget d'antenne des données.** Une annonce
-est plafonnée à `max_announce_bytes // 9` = 183 entrées (1 647 o), envoyée
-toutes les 5 s par chaque nœud. Dans `network._send_control_broadcast`,
-chaque récepteur à portée paie la taille de l'annonce sur son budget de
-31 000 o par tick **avant** le tirage de perte (une annonce perdue coûte
-quand même son temps d'antenne), et la réception est sautée (sans
-compter de perte) quand le budget restant ne suffit plus. Un nœud à `n`
-voisins reçoit `n × 1 647 / 5` = `n × 329` o/s de vecteurs : dès
-`n ≥ 94` voisins, les annonces seules dépassent le budget radio. La revue
-de réalisme (§3.1, preset `small`, 30 % d'adoption) donne 139 voisins
-en moyenne à 15 m de portée et 329 à 30 m, soit ~115 à ~275 à 25 %.
-Dans la foule, le budget est donc épuisé une bonne partie des ticks, et
-les données (1 000 à 3 800 o par message) attendent le tick suivant
-(« stays queued, retried next tick »). C'est cohérent avec la latence
-élevée de la v1. `[À CHIFFRER : diag]` part du temps d'antenne prise par
-la réception des annonces (`announce_rx_share_of_airtime`), réceptions
-sautées faute de budget, histogramme du nombre de voisins entendus.
-
-**(b) Les canaux d'annonce saturent.** Chaque nœud émet 329 o/s, soit
-1,06 % de son budget. La charge entendue sur les 3 canaux d'annonce vaut
-`n × 1,06 %` : à 115 voisins, la probabilité de collision d'une réception
-vaut `1 − exp(−1,22 / 3)` ≈ 33 %, avant le signal faible, le fading
-(σ, corrélé sur 20 s) et la perte de port. C'est l'ordre de grandeur des
-« ~1/3 de réception par lien » déjà mesurés (spec `HORIZON.md`, §3) et des
-215 millions de pertes de la phase 1.
-
-**(c) Le champ est tronqué à 1 ou 2 sauts, et biaisé contre les grands
-identifiants.** Avec plus de 183 destinations à 2 sauts, le plafond coupe
-le vecteur au premier ou au deuxième saut. La troncature trie sur
-`(sauts, identifiant)` : à saut égal, les plus petits identifiants passent
-et les grands ne sont jamais annoncés au-delà du premier saut. Une
-destination à grand identifiant n'a alors de champ qu'à 1 saut, et le
-tirage ne l'aide presque jamais. `[À CHIFFRER : diag]` histogrammes
-d'entrées et de profondeur des vecteurs, part des annonces tronquées, part
-des porteurs dont le champ ignore une destination pourtant à 2 à 5 sauts
-réels (`field_vs_truth`).
-
-**(d) Le tirage attend un lien précis.** `decide` ne pousse une copie
-qu'au **meilleur** prochain saut (distance minimale, puis le plus proche) ;
-tout autre contact reçoit `IGNORE`, même s'il est lui aussi plus près du
-destinataire. Or `decide` n'est appelé que sur les liaisons prêtes : un
-prochain saut sans liaison doit attendre une place libre (6 au plus, sur
-les deux bouts), puis 12 s d'établissement (`connection_setup_s`), et il
-peut changer entre-temps. Pendant ce temps, la copie n'avance pas.
-`[À CHIFFRER : diag]` `pull_forward`, `pull_wait`, et
-`pull_wait_contact_also_progress` (attentes où le contact connecté était
-lui aussi plus près).
-
-**(e) La réserve de sauts dépasse la profondeur réelle du champ.** Hors
-tirage, une copie à `hops ≥ ttl_hops − horizon_hops` = 8 − 5 = 3 ne se
-réplique plus. Si le champ ne porte qu'à 1 ou 2 sauts (point c), ces
-5 sauts réservés ne servent jamais en entier, et une copie à 3 sauts
-attend que le destinataire passe à 1 ou 2 sauts. `[À CHIFFRER : diag]`
-`reserve_ignore` et `reserve_ignore_fresh_spray_would_forward`, profondeur
-des vecteurs.
-
-**(f) Évictions.** La réplique « a vu la destination » de `fresh_spray`
-(fenêtre de 1 200 s) touche presque tout le monde dans une foule où chacun
-« rencontre » des centaines de voisins (revue de réalisme, §4.7) : les
-tampons de 100 messages débordent, et l'éviction FIFO jette la copie la
-plus ancienne, qui peut être la copie unique d'un message tiré (le
-porteur supprime la sienne au tirage) ou celle de la source.
-`[À CHIFFRER : baseline]` `buffer_eviction_count` ;
-`[À CHIFFRER : diag]` évictions de messages propres et de copies à
-plusieurs jetons, sort des messages non livrés (copies disparues avant le
-TTL, ou vivantes jusqu'au TTL ; destinataire parti, mort, ou présent).
-
-**(g) Coût de calcul.** Toutes les 5 s, chaque nœud reconstruit son
-vecteur en parcourant le dernier vecteur de chacun de ses voisins
-(`n × 183` entrées) et trie le résultat ; le moteur tire ensuite une perte
-par récepteur. À 1 000 téléphones et ~115 voisins : ~200 annonces par
-tick, ~4 millions d'entrées parcourues et ~23 000 tirages de perte par
-tick, sur 5 400 ticks. Ordre de grandeur : plus de la moitié du temps du
-run. `[À CHIFFRER : diag]` secondes passées dans chaque hook de
-l'algorithme (`cpu_s_in_algorithm_hooks`) contre `wall_s`.
-
-### 2.4 Run de diagnostic demandé
-
-Script : `/private/tmp/claude-501/-Users-nils-Desktop-IMT-simu/d688bae3-7d71-4a8b-8460-ef8911afc765/scratchpad/diag_horizon.py`
-(hors dépôt, non lancé). Sous-classe `HorizonRouting` en lecture seule
-(aucun tirage aléatoire, aucun état écrit dans les messages ni les nœuds) :
-le run est celui de `horizon` à la même graine. Il écrit un JSON avec le
-rapport, `stats`, les compteurs des points (a) à (g) et le sort des
-messages non livrés. Configuration construite comme
-`scripts/sweep_routing.py` (`compare_algorithms.build_config` +
-`run_config_kwargs`, `presets.mobility_factory` : les deux pièges de
-`CLAUDE.md` sont évités). Commande (VM, racine du dépôt, venv actif, dans
-tmux, un seul processus, ~0,6 Go) :
-
-```bash
-python /chemin/vers/diag_horizon.py --seed 1 --size small --duration 3600 \
-    --adoption 0.25 --reply-probability 0.5 --followup-probability 0.3 \
-    --gps-fix-failure 0.1 --random-charge --schedule --churn \
-    --set 'ble.carry_loss_bins=((0.5,0.0),(0.35,5.0),(0.15,10.0))' \
-    --out diag_horizon_seed1.json
-```
-
-Graine 1 : une graine de réglage, jamais la 42. Ce run sert au diagnostic,
-pas à une décision ; il n'est pas archivé dans `archives/` (le script
-n'est pas commité).
-
-## 3. Hypothèses
-
-Cinq idées, chacune derrière un paramètre de `HorizonV2Routing.__init__`
-dont la valeur v1 la désactive. Aucune ne touche `network.py`,
-`SimulationConfig`, `horizon.py` ou `fresh_spray.py`.
+| H1 | `pull_any_progress` (`False`) | 3,9 % des attentes de tirage avaient un contact connecté qui progressait (d) | faible : un peu de part ≤ 2 min |
+| H2 | `announce_load_share` (`None`) | annonces = 30,6 % du temps radio, 44 % de réceptions utiles, 31 % du temps de calcul (a, g) | **temps de calcul** (le plus fort), part ≤ 2 min (budget rendu aux données), énergie algo (au plus les 4,0 mAh hors connexions) |
+| H3 | `fair_truncation` (`False`) | 99 % des annonces tronquées, champ absent pour 64 % des porteurs à 2-5 sauts (b) | part ≤ 2 min (plus de tirages) |
+| H4 | `keep_precious_on_eviction` (`False`) | 168 évictions, aucun message perdu par éviction (f) | aucun : **sans objet** dans ce scénario |
+| H5 | `reserve_hops` (`None` = 5) | 39 % des blocages de la réserve auraient transmis (e) | part ≤ 2 min peut-être, au prix de l'overhead (garde-fou de +20 %) |
 
 ### H1 — Tirage vers tout lien prêt qui progresse (`pull_any_progress`, v1 : `False`)
 
@@ -196,28 +195,19 @@ dont la valeur v1 la désactive. Aucune ne touche `network.py`,
   le dernier vecteur reçu de ce contact (dans `entry_ttl_s`) le place
   strictement plus près du destinataire que le porteur, et si le TTL de
   sauts permet encore d'arriver (`hops + dist_contact ≤ ttl_hops`). Même
-  `on_forward` que le tirage v1 (les jetons suivent, le porteur supprime
-  sa copie, une borne garde la sienne). `select_links` ne change pas : le
-  meilleur saut garde sa priorité pour les nouvelles liaisons.
+  `on_forward` que le tirage v1. `select_links` ne change pas.
 - **Effet attendu.** Une copie avance sur les liaisons déjà ouvertes au
-  lieu d'attendre 12 s une liaison vers un voisin précis (point d).
-  Latence plus basse, plus de copies livrées avant le TTL ; la distance
-  strictement décroissante empêche les boucles, bornées de toute façon par
-  le TTL de sauts.
-- **Coût radio/énergie.** Aucun octet de plus. Un tirage reste un envoi de
-  données sur une liaison, facturé par le moteur (temps d'antenne,
-  renvois, énergie tx/rx). Le nombre d'envois peut même baisser (moins de
-  copies bloquées qui finissent répliquées).
-- **RAM.** Aucune. **CPU.** Une lecture de dictionnaire par appel de
-  `decide` concerné : négligeable.
-- **Oracle.** Aucun : la décision lit le vecteur reçu du contact
-  (`_heard[porteur][contact]`), la table du porteur et l'en-tête du
-  message, exactement ce que la v1 lit déjà pour le meilleur saut.
-- **Références.** Transmission à « tout voisin de coût inférieur » :
-  F. Ye, G. Zhong, S. Lu, L. Zhang, *GRAdient Broadcast: A Robust Data
-  Delivery Protocol for Large Scale Sensor Networks*, Wireless Networks
-  11(3), 2005 ; routage opportuniste : S. Biswas, R. Morris, *ExOR:
-  Opportunistic Multi-Hop Routing for Wireless Networks*, SIGCOMM 2005.
+  lieu d'attendre une liaison vers un voisin précis. Le diagnostic limite
+  ce gain : 3,9 % des attentes seulement sont concernées.
+- **Coût radio/énergie.** Aucun octet de plus ; un tirage reste un envoi de
+  données facturé par le moteur.
+- **RAM.** Aucune. **CPU.** Négligeable.
+- **Oracle.** Aucun : la décision lit le vecteur reçu du contact, la table
+  du porteur et l'en-tête du message.
+- **Références.** F. Ye, G. Zhong, S. Lu, L. Zhang, *GRAdient Broadcast: A
+  Robust Data Delivery Protocol for Large Scale Sensor Networks*, Wireless
+  Networks 11(3), 2005 ; S. Biswas, R. Morris, *ExOR: Opportunistic
+  Multi-Hop Routing for Wireless Networks*, SIGCOMM 2005.
 
 ### H2 — Période d'annonce adaptée à la densité (`announce_load_share`, v1 : `None`)
 
@@ -227,79 +217,54 @@ dont la valeur v1 la désactive. Aucune ne touche `network.py`,
   le nombre de voisins dont il a reçu un vecteur encore retenu, `taille`
   celle de l'annonce qu'il va émettre et `débit` le
   `transfer_rate_bytes_per_s` du run (`on_ble_config`). Si chaque nœud
-  d'une zone fait de même, un récepteur à `n` voisins reçoit
-  `Σ s × débit / n ≈ s × débit` : la part des annonces dans son budget
-  vaut `s` quelle que soit la densité. L'annonce porte sa période dans un
-  en-tête de 2 octets, et le récepteur retient le vecteur
-  `entry_ttl_s / announce_period_s` (= 3) périodes de cet émetteur au lieu
-  de 15 s fixes. Valeur de départ du balayage : `s = 0,1` ; en foule
-  (`n` ≈ 115, 1 649 o), période ≈ 61 s et rétention ≈ 3 min.
-- **Effet attendu.** Le budget d'antenne revient aux données (point a), la
-  charge des canaux d'annonce tombe à `s` (collision ≈ 3 % au lieu de
-  ~33 %, point b) : moins d'attente des données, des annonces qui
-  arrivent. Risque : un champ plus ancien (la foule bouge peu : 84 % des
-  paires à 30 m encore à portée après 100 s, revue §3.2) ; le prochain
-  saut reste choisi parmi les voisins du tick, donc un vecteur ancien ne
-  peut au pire que mal orienter un tirage, borné par le TTL de sauts.
-  Témoin sans code, au balayage B si H2 passe :
-  `announce_period_s=30.0;entry_ttl_s=90.0` (période fixe plus longue),
-  pour savoir si l'adaptation sert à quelque chose.
-- **Coût radio/énergie.** +2 octets par annonce, facturés comme le reste
-  de l'annonce (`control_broadcasts` → temps d'antenne, charge du canal
-  d'annonce, énergie tx/rx du moteur). En foule, environ 10 fois moins
-  d'octets d'annonce émis et reçus : l'énergie algo ne peut que baisser
-  de ce côté.
-- **RAM.** Un flottant par nœud (`_periods`) ; les vecteurs retenus plus
-  longtemps sont des objets déjà alloués (au plus deux par émetteur) :
-  négligeable. **CPU.** Gain attendu le plus fort de la v2 : reconstructions
-  et tirages de perte divisés par le rapport des périodes (~10 en foule),
-  soit l'essentiel du point (g).
-- **Oracle.** Aucun : `n` compte les vecteurs que le nœud a reçus, pas la
-  liste de voisins du moteur ; le débit nominal de sa propre radio est une
-  constante connue du téléphone ; la période d'un émetteur arrive dans son
+  d'une zone fait de même, la part des annonces dans le budget d'un
+  récepteur vaut à peu près `s` quelle que soit la densité. L'annonce porte
+  sa période dans un en-tête de 2 octets, et le récepteur retient le
+  vecteur `entry_ttl_s / announce_period_s` (= 3) périodes de cet émetteur
+  au lieu de 15 s fixes. À `s = 0,1` et 50 voisins entendus (médiane du
+  diagnostic), période ≈ 27 s au lieu de 5 s.
+- **Effet attendu.** La part des annonces passe de 30,6 % (mesurée) à
+  environ 10 % du temps radio, moins de collisions sur les canaux
+  d'annonce, ~5 fois moins de reconstructions et de tirages de perte.
+  Risque : un champ plus ancien ; le prochain saut reste choisi parmi les
+  voisins du tick, donc un vecteur ancien ne peut au pire que mal orienter
+  un tirage, borné par le TTL de sauts. Témoin sans code :
+  `announce_period_s=30.0;entry_ttl_s=90.0`.
+- **Coût radio/énergie.** +2 octets par annonce, facturés comme le reste de
+  l'annonce (`control_broadcasts`). Moins d'octets d'annonce émis et reçus.
+- **RAM.** Un flottant par nœud : négligeable. **CPU.** Le plus fort gain
+  possible : `control_broadcasts` pèse 31 % du run (g).
+- **Oracle.** Aucun : `n` compte les vecteurs reçus ; le débit nominal de
+  sa radio est connu du téléphone ; la période d'un émetteur arrive dans son
   annonce, facturée.
 - **Références.** P. Levis, N. Patel, D. Culler, S. Shenker, *Trickle: A
   Self-Regulating Algorithm for Code Propagation and Maintenance in
   Wireless Sensor Networks*, NSDI 2004 (RFC 6206) ; ETSI TS 102 687,
-  *Decentralized Congestion Control* (fréquence de balise réglée sur la
-  charge du canal).
+  *Decentralized Congestion Control*.
 
 ### H3 — Troncature équitable du vecteur (`fair_truncation`, v1 : `False`)
 
-- **Mécanisme.** Quand le vecteur dépasse le plafond, les entrées restent
-  triées d'abord par nombre de sauts, mais l'égalité se départage par un
-  hachage entier fixe de `(destination, émetteur)` au lieu de
-  l'identifiant. Chaque émetteur garde un sous-ensemble différent et
-  stable des destinations à `k` sauts.
-- **Effet attendu.** Plus de destination « invisible » au-delà du premier
-  saut (point c) : une destination à 2 sauts est annoncée par au moins un
-  des voisins communs avec une probabilité `1 − (1 − f)^c` (`f` part
-  gardée, `c` voisins communs) au lieu de 0 ou 1 selon son identifiant.
-  Plus de tirages, latence plus basse pour les grands identifiants.
-- **Coût radio/énergie.** Aucun : même taille d'annonce. **RAM.** Aucune.
-  **CPU.** Même tri, clé un peu plus chère : négligeable.
-- **Oracle.** Aucun : clé calculée à partir de la table du nœud et de son
-  propre identifiant.
-- **Références.** Propre au projet (échantillonnage déterministe par
-  hachage).
+- **Mécanisme.** Au-delà du plafond, les entrées restent triées par nombre
+  de sauts, mais l'égalité se départage par un hachage entier fixe de
+  `(destination, émetteur)` au lieu de l'identifiant : chaque émetteur
+  garde un sous-ensemble différent et stable.
+- **Effet attendu.** Moins de destinations sans champ (64 % des porteurs à
+  2-5 sauts aujourd'hui) : plus de tirages, latence plus basse.
+- **Coût radio/énergie.** Aucun. **RAM.** Aucune. **CPU.** Négligeable.
+- **Oracle.** Aucun : table du nœud et son propre identifiant.
+- **Références.** Propre au projet.
 
 ### H4 — Éviction qui protège les copies uniques (`keep_precious_on_eviction`, v1 : `False`)
 
 - **Mécanisme.** `choose_eviction` évince, dans l'ordre FIFO, la première
-  copie qui n'est ni un message du nœud lui-même (`src_id`), ni une copie
-  à plusieurs jetons, ni une copie arrivée par tirage (marquée
-  `routing_state["pulled"]` dans `on_forward`, retirée des copies
-  répliquées à partir d'elle). S'il n'y en a pas, FIFO de la v1.
-- **Effet attendu.** Les répliques à 1 jeton « a vu la destination »,
-  présentes en de nombreux exemplaires, partent avant la copie unique d'un
-  tirage ou celle de la source (point f). Gain seulement si le diagnostic
-  montre des messages perdus par éviction (`copies_gone_before_ttl` avec
-  destinataire présent).
-- **Coût radio/énergie.** Aucun octet : le marqueur voyage avec la copie
-  comme les jetons (un bit de l'en-tête applicatif). **RAM.** Une clé de
-  plus dans `routing_state` des copies tirées : négligeable. **CPU.** Un
-  parcours du tampon (100 copies) par éviction.
-- **Oracle.** Aucun : seulement le tampon du nœud.
+  copie qui n'est ni un message du nœud, ni une copie à plusieurs jetons,
+  ni une copie arrivée par tirage (marquée dans `on_forward`).
+- **Diagnostic.** Sans objet ici : 168 évictions par run et aucun message
+  perdu par éviction. L'idée ne vaudrait que dans un scénario où les
+  tampons débordent (ancienne radio : 1,8 million d'évictions par run).
+- **Coût, RAM, CPU.** Aucun octet ; une clé dans `routing_state` des copies
+  tirées ; un parcours du tampon par éviction.
+- **Oracle.** Aucun.
 - **Références.** A. Krifa, C. Barakat, T. Spyropoulos, *Optimal Buffer
   Management Policies for Delay Tolerant Networks*, IEEE SECON 2008 ;
   A. Lindgren, K. S. Phanse, *Evaluation of Queueing Policies and
@@ -310,49 +275,28 @@ dont la valeur v1 la désactive. Aucune ne touche `network.py`,
 
 - **Mécanisme.** Hors tirage, une copie ne se réplique plus à partir de
   `hops ≥ ttl_hops − reserve_hops` au lieu de `ttl_hops − horizon_hops`.
-  Le rayon du champ (`horizon_hops`) et la réserve deviennent deux
-  réglages. Valeur du balayage : 3 (spray jusqu'au saut 5 au lieu de 3).
-- **Effet attendu.** Si le champ ne porte qu'à 1 ou 2 sauts (point e), les
-  copies vont plus loin en DTN avant d'attendre ; plus de livraisons pour
-  les destinataires hors champ. Risque : plus de copies, donc plus
-  d'overhead et d'évictions (garde-fou de +20 %).
-- **Coût radio/énergie.** Plus d'envois de données, facturés par le moteur
-  comme tout envoi. **RAM.** Aucune (les tampons sont plafonnés à 100).
-  **CPU.** Plus de copies, donc plus d'appels à `decide` : la seule idée
-  qui peut ralentir le run (voir le critère de temps, §1).
+- **Effet attendu.** 39 % des blocages actuels deviendraient des
+  transmissions : copies plus loin, peut-être plus vite livrées, mais plus
+  d'overhead et de temps de calcul.
+- **Coût radio/énergie.** Plus d'envois de données, facturés par le moteur.
+  **RAM.** Aucune (tampons plafonnés). **CPU.** Plus de `decide` : la seule
+  idée qui ralentirait le run.
 - **Oracle.** Aucun.
-- **Références.** Propre au projet ; l'idée d'une phase MANET bornée et
-  d'une phase DTN distincte vient de J. Whitbeck, V. Conan, *HYMAD*,
-  Computer Communications 33(13), 2010.
+- **Références.** Propre au projet ; phases MANET et DTN séparées :
+  J. Whitbeck, V. Conan, *HYMAD*, Computer Communications 33(13), 2010.
 
-### Hors hypothèses
+## 4. Méthode (si le critère change)
 
-- **Tie-break physique du prochain saut.** `_next_hop` (v1) départage les
-  voisins à distance égale par la distance réelle (`node.position`). La v2
-  l'hérite sans le changer ; c'est l'équivalent d'un RSSI, que le
-  téléphone mesure sur l'annonce reçue. H1 réduit plutôt la dépendance à
-  ce choix.
-- **Fenêtre « a vu la destination »** (`met_dst_window_s`, paramètre de
-  `fresh_spray`). Elle pèse sur le point (f), mais c'est un réglage de la
-  classe parente ; on ne le balaye que si le diagnostic montre que les
-  évictions dominent les pertes et que H4 ne suffit pas.
-
-## 4. Méthode
-
-1. Implémenter les cinq idées, désactivées par défaut (`HorizonV2Routing()`
-   = v1), chacune avec son test unitaire, plus le test d'équivalence v1.
-2. **Balayage A** (un facteur à la fois) : `""` (= v1) et chaque idée
-   seule, graines 1 à 4, scénario de réglage.
-3. **Balayage B** (combinaison et ablation) : l'ensemble `R` des idées qui
-   passent, `R` moins chacune, et si H2 passe, deux autres valeurs de `s`
-   et le témoin de période fixe.
-4. Les idées rejetées sont **retirées du code** ; les retenues deviennent
-   les défauts de `HorizonV2Routing`.
-5. Validation : `horizon` contre `horizon_v2`, graines 42 1 2 3, adoption
+1. Porte : plafond de livraison et diagnostic (Task 0 du plan). Elle
+   arrête le plan aujourd'hui.
+2. Implémenter les idées gardées, désactivées par défaut, chacune avec son
+   test, plus le test d'équivalence v1.
+3. **Balayage A** : `""` (= v1) et chaque idée seule, graines 1 à 4.
+4. **Balayage B** : l'ensemble `R` des idées qui passent, `R` moins chacune,
+   et si H2 passe, deux autres valeurs de `s` et le témoin de période fixe.
+5. Retirer du code les idées rejetées ; les retenues deviennent les défauts.
+6. Validation : `horizon` contre `horizon_v2`, graines 42 1 2 3, adoption
    0,5.
-
-Détail des commandes, du budget de calcul et des règles de décision : le
-plan.
 
 ## 5. Hors périmètre
 
@@ -361,5 +305,10 @@ plan.
 
 ## 6. Résultats
 
-À remplir après les balayages (moyennes, écarts appariés par graine,
-parts NICE, `wall_s`), avec le nom des archives.
+**Résultat négatif.** Le critère « +1 point de livraison, positif sur
+chaque graine » est hors d'atteinte pour `horizon` : plafond de 0,64 à
+0,92 point selon la graine, 0,81 en moyenne (§2.2), et au plus ~0,26 point
+récupérable sur la graine 1 (§2.3 f). Aucun code n'est écrit, aucun
+balayage n'est lancé. Si l'utilisateur fixe un autre critère, la piste la
+plus forte est H2 (temps de calcul, part ≤ 2 min), puis H3 (part ≤ 2 min) ;
+H4 est sans objet dans ce scénario.

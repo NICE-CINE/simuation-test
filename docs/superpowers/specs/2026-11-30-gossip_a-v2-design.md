@@ -1,29 +1,33 @@
 # GOSSIP-A v2 (`gossip_a_v2`) — design
 
 > **Statut** : design écrit le 30 nov. 2026 sur `feat/algos-v2` (commit
-> `f3dafcc`), sans lancer de simulation. Les chiffres du nouveau simulateur
-> (PR #51 radio, PR #52 perte de port) manquent encore : ils sont marqués
-> `[À CHIFFRER : baseline]` (baseline v1 en cours sur la VM) ou
-> `[À CHIFFRER : diag]` (run de diagnostic demandé, §4). Plan :
-> `docs/superpowers/plans/2026-11-30-gossip_a-v2.md`.
+> `f3dafcc`), chiffré le même jour avec la baseline v1 de réglage
+> (`archives/2026-11-30_12-08-26_comparaison_small.csv`, analysée dans
+> `docs/resultats/2026-11-30-baseline-v1.md`) et le run de diagnostic des
+> graines 1 et 2 (annexe). **Résultat : négatif, arrêt avant le code** (§7).
+> Le critère de +1 point est hors d'atteinte : les seuls messages perdus le
+> sont parce que leur destination a quitté le site. Aucune ligne de code
+> n'a été écrite. Plan : `docs/superpowers/plans/2026-11-30-gossip_a-v2.md`
+> (arrêté à sa Task 0).
 
 ## Objectif
 
 Une v2 de `gossip_a` qui livre plus, sans toucher à `GossipARouting`. La v2
-est une sous-classe `GossipAV2Routing` enregistrée sous le nom
-`gossip_a_v2`, dont le constructeur porte les défauts v2. Chaque idée est un
-paramètre de constructeur ; désactivées toutes, la v2 rend exactement le
-rapport de la v1.
+aurait été une sous-classe `GossipAV2Routing` enregistrée sous le nom
+`gossip_a_v2`, dont le constructeur porte les défauts v2. Chaque idée y
+serait un paramètre de constructeur ; désactivées toutes, la v2 aurait
+rendu exactement le rapport de la v1.
 
-**Résultat probable, annoncé d'avance : aucune idée ne sera retenue.**
-`gossip_a` livre déjà 99,6 % sur la graine 1 du réglage. Le gain moyen d'une
-règle est borné par `100 − livraison moyenne v1` : si la baseline confirme
-une moyenne au-dessus de 99 % sur les graines 1 à 4, le critère (+1 point
-en moyenne et positif sur chaque graine) est **hors d'atteinte par
-construction**, quelle que soit l'idée. Les critères ne changent pas pour
-autant (§1) ; le plan commence donc par une porte (Task 0) qui arrête le
-travail si la baseline le confirme, sauf décision contraire de
-l'utilisateur, seul à pouvoir changer les critères.
+**Résultat annoncé dans la première version de ce document et confirmé :
+aucune idée ne peut être retenue.** Le gain moyen d'une règle est borné par
+`100 − livraison moyenne v1`, soit 0,42 point ici (0,29 à 0,56 selon la
+graine). Le critère (+1 point en moyenne et positif sur chaque graine) est
+donc hors d'atteinte par construction. Le diagnostic ajoute une seconde
+raison : les messages restants sont tous perdus parce que leur destination
+est partie du site (§3.3), ce qu'aucun routage ne rattrape. Les critères
+restent ceux de l'utilisateur (§1) : il a été informé et peut en changer.
+Les hypothèses du §5 sont gardées pour référence, avec ce qu'elles
+pourraient gagner sur d'autres métriques.
 
 ## 1. Critères (communs aux 5 algos de la mission, inchangés)
 
@@ -45,10 +49,12 @@ l'utilisateur, seul à pouvoir changer les critères.
   'ble.carry_loss_bins=((0.5,0.0),(0.35,5.0),(0.15,10.0))'`. 4 000
   festivaliers dont 1 000 avec l'appli, mobilité `group`, warm-up 2 700 s,
   cooldown 1 800 s (= TTL), radio de foule du CLI (50 m en plein air,
-  `body_loss_db=0.8`, fading à mémoire de 20 s). Un run v1 : 59 min avec
-  ~10 processus en parallèle sur la VM, pic RSS ≤ 0,6 Go.
+  `body_loss_db=0.8`, fading à mémoire de 20 s). Durée d'un run v1 : environ
+  1 h. Elle est de 59 min avec ~10 processus en parallèle, et de 58 et
+  60 min pour les deux runs du diagnostic, lancés à deux. Pic RSS mesuré par
+  le diagnostic : 0,43 Go.
 - **Validation** (graines 42 1 2 3) : le même avec `--adoption 0.5`
-  (2 000 téléphones), 1,5 à 4,5 h par run.
+  (2 000 téléphones). Coût CPU : voir §3.5.
 - La **perte de port** (`ble.carry_loss_bins` : 50 % en main à 0 dB, 35 %
   en poche à 5 dB, 15 % dans un sac à 10 dB) est activée par `--set` dans
   les deux scénarios, **sans changer les défauts du code** (le défaut reste
@@ -57,263 +63,358 @@ l'utilisateur, seul à pouvoir changer les critères.
 
 ## 3. Diagnostic
 
-### 3.1 Chiffres connus
+### 3.1 Chiffres
 
-| Source | Livraison | Latence | Autres |
-|---|---|---|---|
-| Phase 1, ancienne radio (avant PR #51), 4 000 téléphones, 5 graines | 98,8 ± 0,1 % (98,6 à 98,9) | moy. 120 s, p95 295 s | overhead 440 ; 1 483 ko sur l'air par message livré ; énergie algo 55,6 mAh/tél. ; 2 412 ± 1 799 évictions |
-| Nouveau simulateur, réglage, graine 1 (run de mesure, non archivé) | 99,6 % | `[À CHIFFRER : baseline]` | `[À CHIFFRER : baseline]` |
-| Baseline v1, réglage, graines 1 à 4 | `[À CHIFFRER : baseline]` | `[À CHIFFRER : baseline]` (parts ≤ 2 min et ≤ 10 min) | overhead, énergie algo, évictions `[À CHIFFRER : baseline]` |
+| Source | Livraison | ≤ 2 min | ≤ 10 min | Latence | Autres |
+|---|---|---|---|---|---|
+| Phase 1, ancienne radio (avant PR #51), 4 000 téléphones, 5 graines | 98,8 ± 0,1 % | non mesuré | non mesuré | moy. 120 s, p95 295 s | overhead 440 ; énergie algo 55,6 mAh/tél. |
+| **Baseline v1 de réglage**, graines 1 à 4 (`archives/2026-11-30_12-08-26_comparaison_small.csv`) | **99,6 ± 0,2 %** (g1 99,64 / g2 99,44 / g3 99,54 / g4 99,71) | 49,2 ± 2,6 % | 99,3 ± 0,1 % | moy. 143 ± 6 s, p95 347 ± 21 s | 3,40 sauts ; overhead 486,1 ± 24,8 ; 1,42 Mo émis par message livré ; énergie algo 39,45 ± 0,69 mAh/tél., dont 94,7 % de connexions ; 533 882 ± 28 596 évictions ; réponses 99,5 % |
+| Diagnostic, graines 1 et 2 (annexe) | 99,64 / 99,44 % | 50,6 / 49,1 % | 99,4 / 99,3 % | moy. 140 / 146 s | identique à la baseline (contrôle ci-dessous) |
 
 Les chiffres de phase 1 viennent de l'ancienne radio (portée fixe de 30 m,
 aléa indépendant à chaque tick, rappel immédiat) et d'un autre scénario
 (adoption complète, sans churn) : ils servent au diagnostic, jamais à la
-comparaison. En phase 1, `gossip_a` était déjà premier sur 17, sur le front
-de Pareto livraison / énergie algo, et le seul algorithme à bonne livraison
-dont le p95 restait sous 10 min.
+comparaison.
 
-**Plafond.** Sur la graine 1, une règle peut gagner au plus 0,4 point. Pour
-qu'un gain moyen de plus de 1 point soit seulement possible, il faut que la
-livraison v1 moyenne des graines 1 à 4 soit sous 99 %, donc que les
-graines 2 à 4 perdent ensemble plus de 3,6 points de plus que la graine 1.
-Rien dans la phase 1 (écart de 0,3 point entre graines) ne le laisse
-attendre. `[À CHIFFRER : baseline]` : livraison par graine et
-`100 − moyenne`.
+**Contrôle du diagnostic.** Son JSON vérifie que les messages créés et
+livrés du rapport sont ceux qu'il a suivis : 1 918 / 1 911 sur la graine 1,
+1 789 / 1 779 sur la graine 2. Sa livraison (0,99635 et 0,99441) est celle
+de la baseline aux mêmes graines : le run instrumenté est bien le run de
+`gossip_a`.
 
-### 3.2 Ce que le nouveau simulateur change pour `gossip_a` (lecture du code)
+**Plafond.** Gain moyen possible : `100 − 99,58 = 0,42` point ; par
+graine, 0,36 / 0,56 / 0,46 / 0,29 (`docs/resultats/2026-11-30-baseline-v1.md`
+§3). Le critère de +1 point est impossible.
+
+### 3.2 Ce que le nouveau simulateur change pour `gossip_a` (code et diagnostic)
 
 1. **La densité ne mesure plus le nombre de pairs servis.**
    `p = clamp(C / densité, P_MIN, 1)` vient du broadcast (Haas et al.) : un
    envoi touche tous les voisins, d'où un `p` qui baisse avec leur nombre.
-   Ici chaque copie passe par une connexion, au plus
-   `BleConfig.max_concurrent_links = 6` à la fois, mais `on_tick` compte
-   tous les voisins à portée. La radio de foule du CLI (PR #51) porte à
-   50 m en plein air : (50 / 30)² ≈ 2,8 fois plus de voisins qu'à 30 m à
-   densité égale, moins en foule (la portée baisse avec la densité). Au-delà
-   de `K_FLOOD = 2` sauts, `p` tombe vers `P_MIN = 0,05` dès 80 voisins.
-   `[À CHIFFRER : diag]` : densité moyenne et histogramme de `p`.
-2. **Les liens vont aux plus proches, donc aux amis.** `gossip_a` garde le
-   `select_links` de la base : destinations d'abord, puis les plus proches.
-   En mobilité `group`, les plus proches sont les membres du groupe, qui ont
-   déjà les mêmes copies (le résumé de 4 o par id le montre une fois le lien
-   prêt). Un lien sans données se ferme après 30 s ; le rappel est bloqué
-   300 s (`reconnect_backoff_s`) seulement si aucun des deux bouts n'a rien
-   stocké depuis, ce qui arrive rarement chez un algorithme qui stocke sans
-   cesse des copies. Chaque ouverture coûte 12 s d'annonce + scan aux deux
-   bouts (`connection_setup_mah` = 0,048 mAh par bout), et les connexions
-   font 85 à 99 % de l'énergie algo (`CLAUDE.md`, revue du 12 nov. §3.3).
-   La spec d'origine prévoyait l'inverse : son choix des pairs favorise la
-   **nouveauté** (« +3 · B jamais échangé dans cette époque »,
-   `docs/algorithmes/specs/GOSSIP-A.md` §6.1), ce que la v1 n'implémente
-   pas. `[À CHIFFRER : diag]` : part des ouvertures vers un ami, part des
-   rappels d'un même pair en moins de 300 s, part des ouvertures sans
-   aucune copie transmise.
-3. **Un porteur garde son buffer jusqu'au TTL ou au jeton de purge**, donc
-   continue d'ouvrir des liens alors que toutes ses copies sont supprimées
-   (vues chez `K_SUP` porteurs) : le moteur ouvre des liens pour tout
-   téléphone dont le buffer n'est pas vide. `[À CHIFFRER : diag]` : part des
-   appels à `select_links` où le porteur n'a plus rien qu'il propagerait.
-4. **`h_max = 15` est inerte** : `TrafficConfig.message_ttl_hops = 8` coupe
-   le relais avant dans le moteur (`network._wanted`). Pas une cause de
-   perte (3,25 sauts en moyenne en phase 1), mais un paramètre à ne pas
-   régler.
-5. **Évictions.** Buffer de 100, éviction « plus répliqué d'abord » ; le
-   message propre d'une source peut partir s'il est le plus répliqué connu.
-   Un message créé dans un buffer plein évince en FIFO (`traffic.py` appelle
-   `store_message` sans `choose_eviction`) : hors périmètre (moteur).
-   `[À CHIFFRER : diag]` : messages dont toutes les copies ont disparu avant
-   l'expiration, et part due à `choose_eviction`.
+   Ici chaque copie passe par une connexion (au plus
+   `max_concurrent_links = 6`), mais `on_tick` compte tous les voisins à
+   portée. **Mesuré** : la densité moyenne au-delà de `K_FLOOD` est de 93
+   voisins (graines 1 et 2), donc `p = 4 / 93 ≈ 0,043`, ramené à
+   `P_MIN = 0,05`. Sur ~26 millions de tirages par run, 57 % sont dans
+   ]0 ; 0,1[, 32 % valent 0 (suppression par compteur) et 2,2 % valent 1
+   (`hops < K_FLOOD`). La livraison n'en souffre pas : chaque message non
+   livré avait 604 à 862 copies au plus fort (médiane 604 sur la graine 1,
+   722 sur la graine 2), soit plus de la moitié des 1 000 téléphones.
+2. **Les liens : peu vers les amis, mais un quart pour rien.** Hypothèse de
+   départ : le `select_links` de la base (destinations d'abord, puis les
+   plus proches) relie surtout les membres du groupe. **Réfuté** : 5,1 %
+   des ouvertures seulement vont vers un ami. En revanche, sur
+   3,9 ouvertures par téléphone et par minute, 23 à 24 % rappellent un pair
+   déjà relié dans les 300 s, et 27 à 28 % ne transportent aucune copie
+   pendant les 12 s d'établissement et les 30 s d'inactivité qui suivent.
+   Les connexions font 94,7 % de l'énergie algo (baseline) : 37,4 sur
+   39,5 mAh/tél. sur la graine 1.
+3. **Porteur sans rien à propager : rare.** Seuls 1,8 à 2,0 % des appels à
+   `select_links` trouvent un porteur dont aucun message ne serait plus
+   propagé (tous supprimés par `K_SUP`, expirés ou à la limite de sauts).
+4. **`h_max = 15` ne joue pas** : `TrafficConfig.message_ttl_hops = 8`
+   coupe le relais avant, dans le moteur (`network._wanted`). La moyenne
+   est de 3,4 sauts.
+5. **Les tampons sont saturés.** Ils sont remplis à 82 % en moyenne et
+   pleins dans 21 à 23 % des relevés. Il y a ~530 000 évictions par run,
+   presque toutes par `choose_eviction`, dont ~1 250 de messages propres.
+   **Aucune perte n'en découle** : aucun message n'a vu toutes ses copies
+   disparaître avant l'expiration.
 6. **Pertes que le routage ne peut pas rattraper.** Avec `--churn`
    (arrivée uniforme sur 30 min, séjour uniforme de 30 min à 3 h), 30 % des
    téléphones partent avant la fin des 5 400 s mesurées + cooldown
-   (`(3 600 − 900) / 9 000`) ; une destination partie avant la livraison
-   est perdue. `--random-charge` met 8 % des téléphones entre 5 et 30 % de
-   charge : quelques-uns meurent. `[À CHIFFRER : diag]` : points perdus par
-   destination partie ou morte.
-7. **Perte de port (PR #52)** : la moitié des téléphones perd 5 ou 10 dB,
-   ce qui raccourcit la portée des paires concernées et augmente les
-   renvois. Aucun levier propre à `gossip_a`, sauf le choix des liens
-   (distance).
-8. **Latence.** Chaque saut demande une connexion prête (12 s) ; la part
-   livrée en ≤ 2 min est l'objectif NICE où `gossip_a` a le plus de marge.
-   `[À CHIFFRER : baseline]` et `[À CHIFFRER : diag]` : délai du premier
-   saut, délai entre « une copie est à portée de la destination » et la
-   livraison.
+   (`(3 600 − 900) / 9 000`). Ce sont les seules pertes mesurées (§3.3).
+   Aucun téléphone n'est mort de batterie (`dead_node_count = 0`).
+7. **Perte de port (PR #52)** : elle n'apparaît nulle part dans les pertes.
+   Son seul effet visible est dans les octets retransmis (~1,1 Go par run).
+8. **Latence : le dernier saut coûte plus que la propagation.** Le premier
+   saut part en 0,5 s en médiane (moyenne 1 à 2,3 s), parce que la source
+   inonde (`hops < K_FLOOD`). Entre le premier relevé où un porteur a la
+   destination à portée radio et la livraison, il faut 49 s en médiane,
+   68 à 72 s en moyenne et 148 à 162 s au 90ᵉ centile. Ces délais sont
+   relevés toutes les 10 s, à ±10 s près. Ce dernier saut vaut à lui seul
+   environ la moitié de la latence moyenne (140 à 146 s). C'est là que se
+   perd l'objectif ≤ 2 min, tenu par 49 % des messages seulement (93 % en
+   ≤ 5 min, 99,3 % en ≤ 10 min). Une partie s'explique par l'établissement
+   de la connexion (12 s). Le reste vient de la file d'attente avant
+   d'obtenir une place de lien chez la destination, que le diagnostic n'a
+   pas mesurée.
 
 ### 3.3 Où se perdent les messages restants
 
-Classement des messages spontanés mesurés non livrés, par le run de
-diagnostic (§4), dans cet ordre :
+Classement des messages spontanés mesurés non livrés par le run de
+diagnostic, dans l'ordre de priorité du script :
 
-| Catégorie | Signification | Rattrapable par le routage ? | Points perdus |
-|---|---|---|---|
-| `dst_left_site` | destination partie (churn) avant l'expiration | non | `[À CHIFFRER : diag]` |
-| `dst_battery_dead` | destination morte (batterie) | non | `[À CHIFFRER : diag]` |
-| `never_left_source_*` | aucune copie n'a quitté la source (source partie ou présente) | à peine (premier saut) | `[À CHIFFRER : diag]` |
-| `copies_gone_evicted` / `_other` | toutes les copies ont disparu avant l'expiration (évictions) | oui : B2 | `[À CHIFFRER : diag]` |
-| `dst_in_range_of_holder_not_delivered` | un porteur a eu la destination à portée, sans livraison (places de lien, renvois, coupures) | en partie : B4 | `[À CHIFFRER : diag]` |
-| `dst_never_in_range_of_holder` | copies vivantes, destination présente, jamais à portée d'un porteur | en partie : A, B1 | `[À CHIFFRER : diag]` |
+| Catégorie | Signification | Rattrapable ? | Graine 1 | Graine 2 |
+|---|---|---|---|---|
+| `dst_left_site` | destination partie (churn) avant l'expiration | non | **0,365 pt (7 messages)** | **0,559 pt (10 messages)** |
+| `dst_battery_dead` | destination morte (batterie) | non | 0 | 0 |
+| `never_left_source_*` | aucune copie n'a quitté la source | à peine | 0 | 0 |
+| `copies_gone_*` | toutes les copies ont disparu avant l'expiration | oui (B2) | 0 | 0 |
+| `dst_in_range_of_holder_not_delivered` | destination à portée d'un porteur, sans livraison | en partie (B4) | 0 | 0 |
+| `dst_never_in_range_of_holder` | destination présente, jamais à portée d'un porteur | en partie (A, B1) | 0 | 0 |
 
-Lecture attendue : l'essentiel du reliquat est dans les deux premières
-lignes, que rien ne rattrape. Si les lignes rattrapables pèsent moins de
-1 point au total, c'est une seconde preuve que le critère est hors
-d'atteinte.
+**100 % des pertes viennent de destinations parties.** Le reliquat
+rattrapable par le routage vaut 0 point sur les deux graines : c'est la
+seconde preuve, indépendante du plafond, qu'aucune règle ne peut gagner de
+la livraison sur ce scénario.
 
-## 4. Run de diagnostic demandé
+### 3.4 Run de diagnostic
 
-Script hors dépôt :
-`/private/tmp/claude-501/-Users-nils-Desktop-IMT-simu/d688bae3-7d71-4a8b-8460-ef8911afc765/scratchpad/diag_gossip_a.py`.
-Il lance `gossip_a` v1 sur le scénario de réglage (config par
-`compare_algorithms.build_config` + `run_config_kwargs`, mobilité par
-`presets.mobility_factory`, donc ni le piège des défauts CLI ni celui de la
-mobilité), à travers une sous-classe d'observation qui ne tire aucun nombre
-aléatoire et ne modifie aucun état lu par la v1 : le run est celui de
-`gossip_a` à la même graine (le JSON contient un contrôle : messages créés
-et livrés du rapport = ceux suivis par le script). Il imprime un JSON :
-classement du §3.3, latences (parts ≤ 120 / 300 / 600 s, délai du premier
-saut, délai « destination à portée d'un porteur → livraison »), liens
-(ouvertures par téléphone et par minute, part vers un ami, part de rappels
-en moins de 300 s, part sans aucune copie transmise), part des
-`select_links` sans rien à propager, évictions (dont messages propres),
-remplissage des buffers, histogramme de `p`, densité moyenne au-delà de
-`K_FLOOD`, pic RSS.
+Script hors dépôt `diag_gossip_a.py`, dans le scratchpad de la session du
+30 nov. Il lance `gossip_a` v1 sur le scénario de réglage. La config vient
+de `compare_algorithms.build_config` + `run_config_kwargs` et la mobilité de
+`presets.mobility_factory`, ce qui évite les deux pièges de `CLAUDE.md`. Une
+sous-classe observe le run : elle ne tire aucun nombre aléatoire et ne
+modifie aucun état lu par la v1. Lancé par l'orchestrateur sur la VM, pour
+les graines 1 et 2 en parallèle. Principales sorties : annexe.
 
-## 5. Hypothèses
+### 3.5 Coût CPU à l'adoption 0,5 (validation)
 
-Toutes sont des paramètres de constructeur de `GossipAV2Routing` ;
-désactivées, elles redonnent le code de la v1 (même branche, même appel au
-parent). B2 à B4 ne sont implémentées que si le diagnostic montre que leur
-cible pèse (seuils au plan, Task 0) ; aucune ne touche à `decide`.
+**Constat** (orchestrateur) : le run de validation de `gossip_a` v1, à
+l'adoption 0,5 sur la graine 1, **n'avait pas fini après 7 h 36**. Il en
+était à 6 500 s simulées sur 8 100, avec un RSS de 1,6 Go. Son rythme
+tombe à ~0,04 s simulée par seconde dans la seconde moitié du run. À
+l'adoption 0,25, le run complet prend ~1 h pour 0,43 Go.
+
+**Cause probable (lecture du code, non profilée)** : la purge par jetons.
+
+- Chaque téléphone garde ses jetons de purge dans un dictionnaire ordonné
+  (`_purges[node]`), plafonné à `max_purge_tokens = 5000`, le plus ancien
+  partant en premier.
+- Chaque message livré, réponses et trafic du cooldown compris, ajoute un
+  jeton qui se propage à presque tout le monde. Le stock de chaque
+  téléphone grossit donc avec le nombre cumulé de livraisons, jamais avec
+  le TTL : rien n'expire un jeton.
+- `_sync_purges` compare puis fusionne les deux stocks entiers à chaque
+  tick et pour chaque lien prêt où le porteur a un message
+  (`tokens_a.keys() == tokens_b.keys()`, puis deux listes des manquants).
+  Le coût par tick vaut donc nombre de liens × taille des stocks.
+- À l'adoption 0,25, le trafic total (~3 500 livraisons par heure mesurée,
+  réponses comprises) atteint à peine 5 000 jetons en fin de run.
+- À l'adoption 0,5, le nombre de liens double, le trafic double, et le
+  plafond est atteint vers la moitié du run. Dès lors, deux voisins n'ont
+  jamais le même stock, puisque chacun a jeté ses plus anciens jetons à un
+  moment différent. Chaque synchronisation réinjecte chez l'un les jetons
+  que l'autre a gardés, ce qui fait partir d'autres jetons anciens, et ainsi
+  de suite : un brassage permanent, en O(5 000) par lien et par tick.
+- Cela colle avec le calendrier (effondrement en seconde moitié) et avec la
+  mémoire. Les stocks pèsent 2 000 téléphones × 5 000 entrées de dict, de
+  l'ordre du Go, contre ~0,3 Go à l'adoption 0,25 : c'est l'écart de RSS
+  observé (1,6 Go contre 0,43).
+
+Les autres coûts qui croissent avec l'adoption ne changent pas avec le
+temps : `choose_eviction` (100 rangs à chaque éviction) et les tirages de
+`decide`. Ils expliquent un run plus lent du début à la fin, pas un
+effondrement en seconde moitié.
+
+**Pour confirmer sans relancer de simulation** : si le run de validation
+tourne encore, `py-spy dump --pid <pid du worker>` (quelques fois), ou
+`py-spy record -d 60 -o gossip_a_validation.svg --pid <pid>` doit montrer
+`_sync_purges` / `_add_purges` en tête. Sinon, l'hypothèse reste ouverte
+(§6).
+
+## 4. Run de diagnostic : ce qu'il mesure
+
+- Le classement du §3.3.
+- Les latences : parts livrées en ≤ 120, 300 et 600 s, délai du premier
+  saut, délai entre « destination à portée d'un porteur » et la livraison.
+- Les liens : ouvertures par téléphone et par minute, part vers un ami,
+  part des rappels d'un même pair en moins de 300 s, part des ouvertures
+  sans aucune copie transmise.
+- La part des appels à `select_links` où le porteur n'a plus rien à
+  propager.
+- Les évictions (dont celles de messages propres) et le remplissage des
+  tampons.
+- L'histogramme de `p`, la densité moyenne au-delà de `K_FLOOD` et le pic
+  RSS.
+
+## 5. Hypothèses (gardées pour référence, aucune implémentée)
+
+Elles étaient prévues comme paramètres de constructeur de
+`GossipAV2Routing`, désactivées = code de la v1, et aucune ne touchait
+`decide`. Aucune ne peut gagner de livraison sur ce scénario (§3.3). Le
+« potentiel » de chacune porte sur les autres métriques et servira si
+l'utilisateur fixe un autre critère : part ≤ 2 min, overhead, énergie
+algo, temps de calcul.
 
 ### A — Réglage de `C`, `K_FLOOD`, `K_SUP` (paramètres existants)
 
-- **Mécanisme** : relever `p` au-delà de `K_FLOOD` pour compenser la
-  densité gonflée par la portée de 50 m (§3.2, point 1). Trois variantes
-  un-facteur-à-la-fois sur la v1, sans code : `c=12.0` (4 × 2,8, le `p` de
-  la radio à 30 m), `k_flood=3`, `k_sup=6`.
-- **Effet attendu** : copies plus nombreuses et plus tôt ; latence en
-  baisse ; livraison +0 à +0,3 point (plafond).
-- **Coût** : plus de transmissions (overhead, tx/rx, facturés par le moteur
-  comme toute copie), buffers plus pleins donc plus d'évictions ; c'est le
-  garde-fou +20 % qui tranchera.
-- **RAM** : buffers bornés à 100 ; plus d'entrées dans `_seen_holders` :
-  < +0,1 Go attendu, à remesurer avant le sweep d'ablation.
-- **Oracle** : aucun, mêmes lectures que la v1.
+- **Mécanisme** : relever `p` au-delà de `K_FLOOD` (`c=12.0`, `k_flood=3`,
+  `k_sup=6`) pour compenser la densité gonflée par la portée de 50 m.
+- **Après diagnostic** : la propagation n'est pas le goulot. Le premier
+  saut part en 0,5 s et un message non livré a des centaines de copies. Le
+  relèvement ajouterait des copies dans des tampons déjà pleins à 82 %,
+  donc de l'overhead, des évictions et du CPU.
+- **Potentiel** : nul sur la livraison, faible sur la part ≤ 2 min (perdue
+  au dernier saut, §3.2 point 8), négatif sur le coût. **Le sens utile est
+  l'inverse** : baisser `c`, `k_flood` ou `k_sup` pour couper l'overhead
+  (486) et les évictions sans toucher à la livraison. Ce serait une
+  hypothèse de coût, à tester seulement avec un critère de coût.
+- **Coût, RAM, oracle** : copies facturées par le moteur ; buffers bornés à
+  100 ; mêmes lectures que la v1.
 - **Références** : Haas, Halpern, Li, *Gossip-Based Ad Hoc Routing*,
-  INFOCOM 2002 (seuils de `p` et `k` de GOSSIP1(p,k)) ; Ni et al.,
-  *The Broadcast Storm Problem*, MobiCom 1999 (seuil du compteur).
-- **Paramètres** : `c` (v1 4.0), `k_flood` (v1 2), `k_sup` (v1 3). Seules
-  les valeurs qui passent le critère deviennent des défauts de la v2.
+  INFOCOM 2002 ; Ni et al., *The Broadcast Storm Problem*, MobiCom 1999.
+- **Paramètres** : `c` (v1 4.0), `k_flood` (v1 2), `k_sup` (v1 3).
 
 ### B1 — Choix des liens par ancienneté du dernier échange
 
 - **Mécanisme** : `select_links` garde les destinations en tête, puis range
   les autres voisins du jamais relié (ou relié il y a plus de
   `link_memory_s`) au plus récemment relié, la distance départageant les
-  ex aequo. Chaque téléphone retient, pour ses propres liens, l'heure de la
-  dernière ouverture (des deux côtés : un lien est bidirectionnel). C'est le
-  terme « nouveauté » du §6.1 de la spec d'origine, et le choix de
-  partenaire de l'anti-entropie classique, aléatoire plutôt que local.
-- **Effet attendu** : moins de liens vers les membres du groupe qui ont déjà
-  tout, plus de passages d'un groupe à l'autre ; latence et part ≤ 2 min en
-  hausse, livraison stable ou en légère hausse sur la catégorie
-  `dst_never_in_range_of_holder`.
-- **Coût** : aucun octet nouveau. Des liens plus longs en moyenne, donc plus
-  de renvois (terme de signal faible, facturé par le moteur en temps
-  d'antenne et en énergie) ; plus de copies utiles par lien, moins de liens
-  ouverts pour rien (énergie de connexion à la baisse ou stable).
-- **RAM** : `_linked[node][peer] = t`, purgé toutes les `link_memory_s` :
-  au plus les pairs reliés en 10 min, ~60 par téléphone à 6 ouvertures par
-  minute, soit ~6 Mo à 1 000 téléphones, ~25 Mo à 2 000.
-- **Oracle** : aucun. Le téléphone connaît ses propres connexions ; les
-  identifiants des voisins viennent de leurs annonces, comme dans la base ;
-  la distance est la même approximation RSSI que le `select_links` de la
-  base (position vraie, inchangé).
+  ex aequo. C'est le terme « nouveauté » du §6.1 de la spec d'origine.
+- **Après diagnostic** : la prémisse « les liens vont aux amis » est
+  réfutée (5 %). En revanche, 23 % des ouvertures rappellent un pair relié
+  il y a moins de 5 min et 27 % ne servent à rien. Or les connexions font
+  94,7 % de l'énergie algo.
+- **Potentiel** : énergie algo. Si l'idée supprimait toutes les ouvertures
+  inutiles, le gain resterait inférieur à ~27 % de la part « ouverture » de
+  l'énergie de connexion, la part « tenue » ne bougeant pas. En pratique,
+  le gain serait bien moindre, et des liens plus longs coûtent des renvois.
+  Effet sur la part ≤ 2 min incertain.
+- **Coût** : aucun octet nouveau. **RAM** : `_linked[node][peer]`, ~6 Mo à
+  1 000 téléphones. **Oracle** : aucun (ses propres connexions, annonces
+  des voisins, même approximation de distance que la base).
 - **Références** : spec GOSSIP-A §6.1 ; A. Demers et al., *Epidemic
-  Algorithms for Replicated Database Maintenance*, PODC 1987 ;
-  R. Karp, C. Schindelhauer, S. Shenker, B. Vöcking, *Randomized Rumor
-  Spreading*, FOCS 2000.
-- **Paramètres** : `link_choice` (v1 `"nearest"`, v2 candidat
-  `"least_recent"`), `link_memory_s` (600.0, sans effet en `"nearest"`).
+  Algorithms for Replicated Database Maintenance*, PODC 1987 ; R. Karp,
+  C. Schindelhauer, S. Shenker, B. Vöcking, *Randomized Rumor Spreading*,
+  FOCS 2000.
+- **Paramètres** : `link_choice` (v1 `"nearest"`, candidat
+  `"least_recent"`), `link_memory_s` (600.0).
 
 ### B2 — Garde du message propre par la source
 
-- **Mécanisme** : dans `choose_eviction`, le rang devient (purgé, expiré,
-  **copie relayée plutôt que message propre**, réplication, sauts) : une
-  source n'évince ses propres messages qu'en dernier, tant qu'ils ne sont ni
-  purgés ni expirés.
-- **Effet attendu** : supprime les pertes `copies_gone_evicted` où la
-  dernière copie était celle de la source. Seulement si le diagnostic en
-  trouve (seuil au plan).
-- **Coût** : aucun octet, aucune énergie.
-- **RAM** : aucune.
-- **Oracle** : aucun, `message.src_id == node.id` est connu du téléphone.
+- **Mécanisme** : dans `choose_eviction`, une source évince ses propres
+  messages en dernier, tant qu'ils ne sont ni purgés ni expirés.
+- **Après diagnostic** : cible nulle. Il y a bien ~1 250 évictions de
+  messages propres par run, mais aucun message n'a perdu toutes ses
+  copies.
+- **Potentiel** : aucun sur ce scénario. **Coût, RAM** : nuls. **Oracle** :
+  aucun (`message.src_id`).
 - **Références** : K. Fall, *A Delay-Tolerant Network Architecture for
-  Challenged Internets*, SIGCOMM 2003 (garde par la source, *custody*) ;
-  A. Lindgren, K. S. Phanse, *Evaluation of Queueing Policies and Forwarding
-  Strategies for Routing in Intermittently Connected Networks*, COMSWARE
-  2006 (politiques d'éviction, dont « le plus transmis d'abord »).
+  Challenged Internets*, SIGCOMM 2003 ; A. Lindgren, K. S. Phanse,
+  *Evaluation of Queueing Policies and Forwarding Strategies for Routing in
+  Intermittently Connected Networks*, COMSWARE 2006.
 - **Paramètre** : `source_custody` (v1 `False`).
 
-### B3 — Porteur silencieux (coût)
+### B3 — Porteur silencieux
 
-- **Mécanisme** : si le porteur n'a plus aucun message qu'il propagerait
-  (`hops < K_FLOOD`, ou suppression désactivée, ou moins de `K_SUP`
-  porteurs vus dans la fenêtre ; hors expirés et hors limite de sauts),
-  `select_links` ne propose que les destinations à portée. Il reste
-  joignable : les autres ouvrent toujours des liens vers lui.
-- **Effet attendu** : moins d'ouvertures inutiles, donc énergie algo et
-  connexions en baisse. Effet sur la livraison : nul à légèrement positif
-  (places de lien libérées chez les destinations), ou négatif si un porteur
-  silencieux était le seul pont. **Cette idée vise le coût : elle ne peut
-  pas passer le critère actuel, sauf gain de livraison > 1 point.** Elle est
-  mesurée pour chiffrer le compromis, puis retirée si elle échoue.
-- **Coût** : aucun octet ; CPU : un parcours du buffer par appel à
-  `select_links`, arrêté au premier message propageable.
-- **RAM** : aucune.
-- **Oracle** : aucun. Le porteur lit son propre buffer et ses propres
-  `_seen_holders` (bâtis sur les résumés facturés) ; les destinations à
-  portée sont reconnues dans les annonces, comme dans la base.
-- **Références** : P. Levis, N. Patel, D. Culler, S. Shenker, *Trickle: A
-  Self-Regulating Algorithm for Code Propagation and Maintenance in Wireless
-  Sensor Networks*, NSDI 2004 (se taire quand l'état entendu est cohérent).
+- **Mécanisme** : un porteur qui n'a plus rien à propager n'ouvre de liens
+  que vers les destinations à portée.
+- **Après diagnostic** : la situation ne concerne que 1,8 à 2,0 % des
+  appels à `select_links`, sous le seuil de 20 % prévu par le plan.
+- **Potentiel** : négligeable, même sur l'énergie. **Coût** : un parcours
+  du buffer par appel. **RAM, oracle** : aucun.
+- **Références** : P. Levis, N. Patel, D. Culler, S. Shenker, *Trickle*,
+  NSDI 2004.
 - **Paramètre** : `quiet_links` (v1 `False`).
 
 ### B4 — Places de lien réservées aux destinations
 
-- **Mécanisme** : `select_links` n'ouvre des liens vers des
-  non-destinations que dans `max_links − reserved_dst_slots` places ; les
-  destinations à portée passent toujours.
-- **Effet attendu** : un téléphone garde une place libre pour la destination
-  d'un de ses messages, et reste plus souvent joignable par un porteur qui
-  lui apporte le sien. Cible `dst_in_range_of_holder_not_delivered`.
-- **Coût** : moins de liens ouverts (énergie de connexion en baisse), moins
-  de copies d'un groupe à l'autre (latence possiblement en hausse).
-- **RAM** : aucune.
-- **Oracle** : aucun, mêmes lectures que la base.
-- **Références** : propre au projet (limite de connexions GATT simultanées
-  du moteur, `BleConfig.max_concurrent_links`).
-- **Paramètre** : `reserved_dst_slots` (v1 `0`, v2 candidat `1`).
+- **Mécanisme** : `select_links` n'ouvre de liens vers des non-destinations
+  que dans `max_links − reserved_dst_slots` places ; les destinations
+  passent toujours.
+- **Après diagnostic** : sa catégorie de pertes est vide. En revanche, le
+  dernier saut (de « destination à portée » à la livraison) prend 49 s en
+  médiane et ~150 s au 90ᵉ centile, alors que le premier prend 0,5 s. C'est
+  ce délai qui plafonne la part ≤ 2 min à 49 %.
+- **Potentiel** : **la meilleure piste pour l'objectif NICE ≤ 2 min**, et
+  une petite baisse de l'énergie de connexion (moins de liens). Risque :
+  propagation plus lente entre groupes. À vérifier d'abord : la part des
+  attentes du dernier saut due à des places de lien pleines chez la
+  destination, que le diagnostic n'a pas mesurée.
+- **Coût** : aucun octet. **RAM, oracle** : aucun (mêmes lectures que la
+  base).
+- **Références** : propre au projet (`BleConfig.max_concurrent_links`).
+- **Paramètre** : `reserved_dst_slots` (v1 `0`, candidat `1`).
 
-## 6. Plan d'expérience (détail au plan)
+### C — Jetons de purge bornés par le TTL (CPU, ajoutée après le diagnostic)
 
-1. Porte : baseline v1 et diagnostic (Task 0).
-2. Phase A : sweep de `gossip_a` v1 (3 variantes × 4 graines, sans code).
-3. Phase B : sous-classe, idées implémentées seulement si leur cible pèse,
-   test d'équivalence v1.
-4. Sweep d'ablation de `gossip_a_v2` : tout activé, tout désactivé (= v1),
-   chaque idée seule, chaque idée retirée.
-5. Décision : une idée est retenue si, seule, elle passe le critère du §1
-   contre la v1, et si la retirer du « tout activé » ne fait pas mieux.
-   Les idées rejetées sont retirées du code.
-6. Validation (graines 42 1 2 3, adoption 0,5) si au moins une idée est
-   retenue.
-7. Si aucune idée n'est retenue : `gossip_a_v2` est retirée du registre et
-   du code, seuls les archives et un §7 « Résultat » ajouté à ce document
-   sont commités.
+- **Mécanisme** : chaque jeton garde l'expiration du message
+  (`creation_time + ttl_s`, connue à la livraison comme pour les ACK du
+  moteur) et disparaît à cette date. Un jeton d'un message expiré ne
+  protège plus rien, puisque les copies ont expiré avec lui. La
+  synchronisation pourrait aussi ne transmettre que les jetons ajoutés
+  depuis le dernier échange avec ce pair, comme le résumé du moteur par
+  `_Connection`.
+- **Effet attendu** : le stock ne dépasse plus le nombre de livraisons
+  d'un TTL. Le brassage au plafond de 5 000 disparaît (§3.5), et avec lui
+  l'effondrement du rythme et une partie de la RAM à l'adoption 0,5.
+  Livraison inchangée ou à peine touchée.
+- **Coût radio** : inchangé, puisque PURGE_SYNC est un Bloom de taille fixe
+  facturé `purge_sync_bytes` par connexion. **RAM** : en baisse.
+  **Oracle** : aucun.
+- **Potentiel** : temps de calcul de la validation, peut-être d'un facteur
+  important (à confirmer par le profil du §3.5).
+- **Remarque** : si seule la synchronisation incrémentale était faite, à
+  résultats identiques, ce serait une accélération pure de la v1, du type
+  « cache de `decide` » déjà testé par `test_decide_cache_leaves_results_unchanged`.
+  Elle ne relève alors pas d'une v2, et c'est à l'utilisateur de décider
+  (§6).
+- **Références** : Zhang, Neglia, Kurose, Towsley, *Performance Modeling of
+  Epidemic Routing*, Computer Networks 2007 (schémas IMMUNE / VACCINE de
+  purge après livraison).
+- **Paramètre envisagé** : `purge_token_ttl` (v1 `False`).
+
+## 6. Pistes ouvertes pour l'utilisateur
+
+1. **Autre critère pour `gossip_a`** : la livraison est saturée. Un critère
+   ≤ 2 min (49 %) ou énergie algo / overhead à livraison égale rendrait B4,
+   B1 et A-inversée (baisser `c`, `k_flood` ou `k_sup`) testables.
+2. **Coût CPU de la validation** : confirmer la cause (§3.5) par un profil
+   `py-spy`. Décider ensuite entre une accélération à résultats identiques
+   dans la v1, avec un test doré comme pour le cache de `decide`, et
+   l'idée C.
+
+## 7. Résultat
+
+- **Porte de la Task 0 : fermée.** Plafond du gain moyen 0,42 point (0,29
+  à 0,56 par graine), inférieur au +1 point exigé
+  (`docs/resultats/2026-11-30-baseline-v1.md` §3).
+- **Diagnostic** : 100 % des pertes viennent de destinations parties du
+  site ; 0 point rattrapable par le routage (§3.3).
+- **Décision de l'orchestrateur, critères de l'utilisateur inchangés** :
+  arrêt avant le code. Aucun fichier `gossip_a_v2`, aucune entrée de
+  registre, aucun sweep de phase A ni d'ablation. `gossip_a` reste tel
+  quel.
+- Ce que les données disent au-delà du critère : la part ≤ 2 min (49 %)
+  est perdue au dernier saut (B4) ; un quart des ouvertures de lien ne sert
+  à rien (B1) ; le run à l'adoption 0,5 est limité par le CPU,
+  vraisemblablement par la synchronisation des jetons de purge (C).
 
 ## Hors périmètre
 
 `network.py`, `SimulationConfig` et ses défauts (la perte de port reste
 activée par `--set`), `traffic.py` (éviction FIFO à la création), les autres
 algorithmes, et les défauts de `GossipARouting` (la v1 reste intacte).
+
+## Annexe : diagnostic (graines 1 et 2, scénario de réglage)
+
+Sortie JSON du script, lancé par l'orchestrateur sur la VM le 30 nov. Les
+fichiers bruts (`diag_out/diag_gossip_a_seed{1,2}.json`) sont dans le
+scratchpad de la session, qui n'est pas durable : leurs valeurs utiles sont
+reprises ici.
+
+| Mesure | Graine 1 | Graine 2 |
+|---|---|---|
+| Durée du run / pic RSS | 3 612 s / 429 Mo | 3 484 s / 424 Mo |
+| Créés / livrés (rapport = suivis) | 1 918 / 1 911 | 1 789 / 1 779 |
+| `delivery_ratio` | 0,99635 | 0,99441 |
+| ≤ 120 s / ≤ 600 s (sur les créés) | 0,506 / 0,994 | 0,491 / 0,993 |
+| Parts des livrés en ≤ 120 / 300 / 600 s | 0,508 / 0,930 / 0,998 | 0,494 / 0,911 / 0,998 |
+| Latence p50 / moy. / p90 / p95 (s) | 118 / 140 / 271 / 334 | 121 / 146 / 287 / 358 |
+| Premier saut p50 / moy. / p95 (s) | 0,55 / 2,30 / 2,72 | 0,52 / 1,03 / 2,09 |
+| Destination à portée → livraison p50 / moy. / p90 / p95 (s) | 49 / 68 / 148 / 190 | 49 / 72 / 162 / 216 |
+| Sauts / overhead | 3,35 / 474,3 | 3,41 / 472,6 |
+| Énergie algo / dont connexions (mAh/tél.) | 39,48 / 37,36 | 38,95 / 36,90 |
+| Octets retransmis | 1,10 Go | 1,03 Go |
+| Non livrés : `dst_left_site` (autres catégories : 0) | 7 (0,365 pt) | 10 (0,559 pt) |
+| Copies max. d'un message non livré, p50 / moy. | 604 / 645 | 722 / 727 |
+| Ouvertures de lien / par tél. et par min | 265 978 / 3,96 | 262 128 / 3,92 |
+| Part vers un ami / rappel < 300 s / sans copie | 5,1 % / 22,7 % / 27,8 % | 5,1 % / 23,8 % / 27,0 % |
+| `select_links` sans rien à propager (avec destination à portée) | 1,78 % (0,008 %) | 2,05 % (0,013 %) |
+| Évictions : total / par `choose_eviction` / messages propres | 551 129 / 550 130 / 1 278 | 508 616 / 507 749 / 1 230 |
+| Tampons : remplissage moyen / part des relevés pleins | 82,3 % / 22,8 % | 81,0 % / 21,3 % |
+| Densité moyenne au-delà de `K_FLOOD` | 93,1 | 92,1 |
+| Tirages de `p` : 0 / ]0 ; 0,1[ / [0,1 ; 1[ / 1 | 8,40 M / 14,76 M / 2,32 M / 0,57 M | 8,32 M / 13,50 M / 2,21 M / 0,53 M |
+| Morts de batterie / pertes de paquets | 0 / 0 | 0 / 0 |
