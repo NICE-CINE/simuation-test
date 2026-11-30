@@ -1,0 +1,22 @@
+===================================================================
+              RAPPORT DE SIMULATION RESEAU FESTIVAL
+===================================================================
+Messages crees (spontanes): 1096
+Messages livres           : 346
+Taux de livraison         : 31.57 %
+Latence moyenne           : 67.0 s
+Latence p95               : 178.9 s
+Nombre moyen de sauts     : 7.84
+Reponses creees / livrees : 186 / 90 (48.39 %)
+Surcharge (overhead)      : 8264.10
+Transmissions totales     : 3603583
+Energie totale consommee  : 86448.63 mAh
+Energie moyenne / noeud   : 21.61 mAh
+  dont mesh (totale / moy): 21224.18 / 5.31 mAh
+Noeuds a plat (batterie)  : 0
+Copies evincees (buffer)  : 3204429
+Paquets perdus (radio)    : 1543225
+Transmissions backhaul    : 0
+Backoffs (contention)     : 1171014
+Paquets perdus (backhaul) : 0
+===================================================================
