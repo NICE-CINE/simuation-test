@@ -25,7 +25,9 @@ Limites connues du simulateur, a traiter dans cet ordre de priorite :
   - la **variabilite** : ~11 dB d'ecart a 1 m entre deux passes (orientation
     du telephone, terrain), un effet lent. Le fading d'un lien a maintenant
     une memoire (`ble.shadowing_coherence_s`, 20 s en ligne de commande,
-    estime) ; il manque un decalage fixe par telephone ;
+    estime) ; le decalage fixe par telephone (main, poche, sac :
+    `ble.carry_loss_bins`) existe mais reste desactive tant qu'il n'est pas
+    mesure ;
   - le **lien fantome** : hors de portee, Nearby ne declare parfois jamais la
     coupure (rien en 300 s) ; les messages confies au lien attendent et
     arrivent d'un coup au retour, au lieu de passer par un autre voisin. Le
@@ -163,7 +165,7 @@ Options disponibles :
     (defaut 0 4), le levier principal de la charge
   - `--message-ttl S` : duree de vie d'un message (defaut 1800 s)
   - `--max-links N` : connexions simultanees par telephone (defaut 6)
-  - `--no-body-loss` : radio d'avant le 12 nov. 2026, 30 m quelle que soit
+  - `--no-body-loss` : radio d'avant le 19 nov. 2026 (PR #51), 30 m quelle que soit
     la foule (exposant 2,7). Par defaut la portee depend de la densite
     autour du telephone : 50 m en plein air (exposant 1,8 mesure), 0,8 dB
     par corps traverse, soit ~30 m a 3 m2 par personne et ~15 m en zone
@@ -458,6 +460,12 @@ Un script qui construit sa config a la main garde les 30 m fixes s'il
 n'applique pas ces reglages. Mesures, derivations et recettes :
 `docs/radio/mesures.md`.
 
+**Position du telephone** (`ble.carry_loss_bins`, desactivee par defaut) :
+chaque telephone tire une fois s'il est en main, en poche ou dans un sac,
+une perte en dB qui s'ajoute aux deux bouts du lien et reduit sa portee
+(valeurs estimees a activer :
+`--set 'ble.carry_loss_bins=((0.5,0.0),(0.35,5.0),(0.15,10.0))'`).
+
 **Fading log-normal** (`RadioParams.shadowing_std_db`, 4 dB par defaut) :
 la puissance recue n'est pas qu'une fonction deterministe de la distance,
 un echantillon gaussien (obstruction par les corps dans la foule) est
@@ -499,7 +507,7 @@ la portee radio :
   comptees des deux cotes. Une paire fermee faute d'echange n'est pas
   rappelee avant `reconnect_backoff_s` (300 s, estime), sauf par un
   telephone qui a recu un nouveau message depuis : la place va a un voisin
-  a qui il n'a pas encore parle (avant le 12 nov. 2026, le meme voisin
+  a qui il n'a pas encore parle (avant le 19 nov. 2026, le meme voisin
   etait rappele toutes les 42 s et gardait la place) ;
 - un **canal partage** : un voisin qui emet une part u de son temps
   d'antenne tombe sur le canal d'un paquet avec une probabilite ~u / canaux

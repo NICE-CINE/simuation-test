@@ -53,6 +53,9 @@ class BaseNode:
         # People per m2 around this node, kept by the engine when
         # BleConfig.body_loss_db is on.
         self.crowd_density = 0.0
+        # Hand, pocket or bag (BleConfig.carry_loss_bins), drawn once by
+        # run_simulation; 0 for beacons.
+        self.carry_loss_db = 0.0
         self.friends: Set[int] = set()
         self.gps_noise_std_m = 0.0
         self.gps_rng: Optional[random.Random] = None

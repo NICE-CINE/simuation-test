@@ -1,6 +1,6 @@
 import random
 import pytest
-from festival_ble_sim.config import AreaConfig, EnergyConfig, SimulationConfig, TrafficConfig
+from festival_ble_sim.config import AreaConfig, BleConfig, EnergyConfig, SimulationConfig, TrafficConfig
 from festival_ble_sim.simulation import draw_charge_fraction, run_simulation
 
 
@@ -20,6 +20,23 @@ def test_run_simulation_smoke():
     assert 0.0 <= report.delivery_ratio <= 1.0
     assert report.total_transmissions >= 0
     assert report.total_energy_consumed_mah >= 0.0
+
+
+def test_carry_loss_is_drawn_per_phone_and_shrinks_its_links():
+    def delivered(bins):
+        return run_simulation(SimulationConfig(
+            duration_s=300.0, num_festivaliers=15, random_seed=7, area=AreaConfig(width_m=60.0, height_m=60.0),
+            ble=BleConfig(carry_loss_bins=bins),
+            traffic=TrafficConfig(
+                messages_per_hour_range=(1800.0, 3600.0), payload_size_range_bytes=(20, 100), message_ttl_s=600.0
+            ),
+        )).messages_delivered
+
+    assert delivered(((1.0, 0.0),)) > 0
+    # 40 dB at each end leaves no range at all.
+    assert delivered(((1.0, 40.0),)) == 0
+    with pytest.raises(ValueError):
+        SimulationConfig(ble=BleConfig(carry_loss_bins=((1.0, -1.0),)))
 
 
 def test_idle_phones_drain_background_radio_current():

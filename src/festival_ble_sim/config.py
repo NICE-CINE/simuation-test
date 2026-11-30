@@ -124,6 +124,13 @@ class BleConfig:
     # bodies stays hidden for a while (estimated; the bench only says the
     # effect is slow). 0 = independent ticks.
     shadowing_coherence_s: float = 0.0
+    # Where each phone is carried, drawn once per phone as (share, loss dB)
+    # bins: the loss weakens both what it sends and what it hears, so a link
+    # pays both ends' (on top of bodies) and its range shrinks to match.
+    # The bench was measured phone in hand, so hand = 0 dB. Default one
+    # 0 dB bin = off; docs/radio/mesures.md has the estimated hand / pocket
+    # / bag bins, to switch on once measured.
+    carry_loss_bins: Tuple[Tuple[float, float], ...] = ((1.0, 0.0),)
 
 
 @dataclass(frozen=True)
@@ -417,6 +424,8 @@ class SimulationConfig:
             raise ValueError("data_channels and advertising_channels must be >= 1")
         if self.ble.reconnect_backoff_s < 0 or self.ble.shadowing_coherence_s < 0:
             raise ValueError("reconnect_backoff_s and shadowing_coherence_s must be >= 0")
+        if not self.ble.carry_loss_bins or any(share <= 0 or loss < 0 for share, loss in self.ble.carry_loss_bins):
+            raise ValueError("carry_loss_bins must be non-empty (share > 0, loss_db >= 0) pairs")
         if self.ble.body_loss_db < 0 or self.ble.body_width_m <= 0 or self.ble.crowd_density_cell_m <= 0:
             raise ValueError("body_loss_db must be >= 0, body_width_m and crowd_density_cell_m > 0")
         if self.beacons.backhaul_latency_s <= 0:

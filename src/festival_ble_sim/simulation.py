@@ -13,7 +13,7 @@ from .mobility.base import MobilityModel
 from .mobility.random_waypoint import RandomWaypointMobility
 from .network import network_engine
 from .nodes import BaseNode, BeaconNode, MobileNode
-from .radio import max_range_m
+from .radio import crowd_range_m, max_range_m
 from .routing.base import RoutingAlgorithm
 from .routing.epidemic import EpidemicRouting
 from .social import add_outside_friends, assign_friend_groups, draw_adopters
@@ -145,6 +145,9 @@ def run_simulation(
     # Seeded apart too; with the default single (1.0, 1.0, 1.0) bin every
     # draw is exactly 1.0.
     charge_rng = random.Random(f"{config.random_seed}-charge")
+    # Seeded apart and drawn only when a bin has a loss, like the options above.
+    carry_bins = config.ble.carry_loss_bins
+    carry_rng = random.Random(f"{config.random_seed}-carry") if any(loss > 0.0 for _, loss in carry_bins) else None
     # Who has the app is only known once friend groups are drawn: with
     # partial adoption the traffic processes wait here until then.
     partial_adoption = config.adoption_fraction < 1.0
@@ -163,6 +166,10 @@ def run_simulation(
             charge_fraction=draw_charge_fraction(charge_bins, charge_weights, charge_rng),
         )
         nodes[node_id] = mobile
+        if carry_rng is not None:
+            mobile.carry_loss_db = carry_rng.choices([loss for _, loss in carry_bins], [share for share, _ in carry_bins])[0]
+            # The engine's crowd update (body loss on) recomputes it every tick.
+            mobile.radio_range_m = crowd_range_m(config.ble.phone_radio, 0.0, 0.0, 1.0, mobile.carry_loss_db)
         mobile_nodes[node_id] = mobile
         grid.insert(mobile)
         mobility.set_clock(lambda: env.now)

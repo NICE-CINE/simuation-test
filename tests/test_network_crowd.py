@@ -8,7 +8,7 @@ from festival_ble_sim.energy import EnergyModel
 from festival_ble_sim.metrics import MetricsCollector
 from festival_ble_sim.models import Message, Position
 from festival_ble_sim.network import (
-    _Fades, _link_failure_probability, _pair_fade_db, _update_crowd, network_engine,
+    _Fades, _active_nearby, _link_failure_probability, _pair_fade_db, _pair_reach, _update_crowd, network_engine,
 )
 from festival_ble_sim.nodes import BaseNode, BeaconNode
 from festival_ble_sim.radio import crowd_range_m, max_range_m
@@ -173,3 +173,19 @@ def test_report_separates_the_energy_of_connections():
     ))
     assert 0.0 < report.total_connection_energy_consumed_mah < report.total_algo_energy_consumed_mah
     assert report.avg_connection_energy_consumed_mah == pytest.approx(report.total_connection_energy_consumed_mah / 12)
+
+
+def test_carry_losses_add_up_on_a_link_and_cut_its_range():
+    ble = _crowd_ble(packet_loss_base_probability=0.0)
+    hand, bag, other_bag = _node(1, 0.0, 0.0), _node(2, 10.0, 0.0), _node(3, 10.0, 5.0)
+    bag.carry_loss_db = other_bag.carry_loss_db = 10.0
+    grid = SpatialGrid(200.0, 200.0, cell_size_m=50.0)
+    for node in (hand, bag, other_bag):
+        node.radio_range_m = crowd_range_m(ble.phone_radio, 0.0, 0.0, 1.0, node.carry_loss_db)
+        grid.insert(node)
+    # 50 m in open air, ~14 m with 10 dB, ~4 m with 20 dB: each bag alone
+    # reaches the other (5 m), the pair doesn't.
+    assert other_bag in _active_nearby(bag, grid)
+    assert set(_active_nearby(bag, grid, _pair_reach(ble))) == {hand}
+    assert _link_failure_probability(bag, other_bag, ble, None, None, None, ble.data_channels) == 1.0
+    assert _link_failure_probability(hand, bag, ble, None, None, None, ble.data_channels) < 1.0
