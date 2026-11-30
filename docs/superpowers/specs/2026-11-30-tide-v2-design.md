@@ -78,8 +78,9 @@ Le gain possible par graine vaut `100 − livraison` : 0,73, 0,73, 0,75 et
 0,70 point. **Le critère (+1 point en moyenne, positif sur chaque graine)
 est donc arithmétiquement hors d'atteinte**, quelle que soit l'idée. Le vrai
 plafond est encore plus bas : la meilleure livraison observée, tous algos
-confondus, est de 99,44 à 99,71 % selon la graine (baseline §3), soit 0,2 à
-0,45 point au-dessus de `tide`.
+confondus, est de 99,44 à 99,71 % selon la graine (baseline §3), soit 0,17
+à 0,41 point au-dessus de `tide` (99,44 − 99,27 sur g2, 99,71 − 99,30 sur
+g4).
 
 ### 1.3 Où se perdent les 0,7 % restants
 
@@ -211,8 +212,12 @@ passe (4,9 à 5,7 % de refus ≥ 0,1 %) ; H3 n'a pas de porte.
   secondes (une annonce perdue tolérée), puis les plus proches. `decide`
   ne change pas.
 - **Pourquoi elle tombe** : sa prémisse (peu de relais parmi les plus
-  proches) est fausse : 67 % des téléphones agissent comme relais, et 53 %
-  des liens ouverts vont déjà vers un relais (§1.5).
+  proches) est bien plus faible que prévu : 67 % des téléphones agissent
+  comme relais, et 53 % des liens ouverts vont déjà vers un relais (§1.5).
+  Il reste 47 % de liens vers des non-relais, ce n'est donc pas nul. C'est
+  le seuil de 0,5, fixé avant le diagnostic (plan, Task 0), qui la fait
+  tomber. Avec le critère actuel, elle n'aurait de toute façon rien à
+  gagner (§1.2).
 - **Ce qu'elle pourrait gagner ailleurs** : peu. Au mieux, quelques
   secondes sur le spray (9 % des transferts), donc presque rien sur la part
   ≤ 2 min. En contrepartie, ~16 à 40 o/s d'annonces sur tout le site et une
@@ -240,8 +245,11 @@ passe (4,9 à 5,7 % de refus ≥ 0,1 %) ; H3 n'a pas de porte.
   messages. Les liens que d'autres ouvrent vers lui restent utilisables.
 - **Pourquoi elle ne peut pas passer** : elle vise l'énergie, pas la
   livraison. Elle peut même en coûter un peu : les îlots font 71 % des
-  transferts, et une partie part sans doute de porteurs passifs, sur des
-  liens qu'ils ont ouverts eux-mêmes (part non mesurée).
+  transferts, et H2 en coupe une partie : un porteur passif peut encore
+  passer sa copie en îlot, mais seulement sur un lien ouvert par un autre.
+  Cette part n'est pas mesurée. Si H2 revenait, il faudrait d'abord ajouter
+  au diagnostic un compteur des transferts d'îlot faits par un porteur
+  passif sur un lien qu'il a lui-même ouvert.
 - **Ce qu'elle pourrait gagner ailleurs** : c'est la seule idée avec un
   levier énergie mesuré. 22 à 24 % des ouvertures de lien viennent de
   porteurs passifs, dont moins de 5 % vers le destinataire, et les
@@ -329,9 +337,10 @@ passe (4,9 à 5,7 % de refus ≥ 0,1 %) ; H3 n'a pas de porte.
     de `None` à cause du garde-fou d'overhead ;
   - pour l'énergie algo à livraison égale : H2 ;
   - pour la part ≤ 10 min : H3.
-  H1 reste écartée (prémisse fausse). Le plan donne le code, les tests et
-  les commandes ; il suffirait d'y remplacer la règle de décision de la
-  Task 5.
+  H1 reste écartée (seuil de la porte, voir §2). Le plan est déjà écrit
+  sans H1 : Task 2 supprimée, Task 3 (H2) autonome, sweep à 9 variantes.
+  Il donne le code, les tests et les commandes ; il resterait à réécrire la
+  règle de décision de la Task 5 selon le nouveau critère.
 - **Validation** : à adoption 0,5, `tide` v1 livre 98,97 % sur la graine 1,
   soit 1,03 point de marge. Le réglage se fait sur le scénario à 0,25, où la
   marge est sous 1 point : cela ne change pas la conclusion.
