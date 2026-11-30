@@ -33,3 +33,14 @@ def test_params_without_git_store_none(tmp_path, monkeypatch):
     path = tmp_path / "run.json"
     archive.write_params(path, {}, SimulationConfig())
     assert json.loads(path.read_text())["git"] is None
+
+
+def test_untracked_archives_do_not_mark_the_run_dirty():
+    root = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True).stdout.strip()
+    probe = __import__("pathlib").Path(root, "archives", "zz-probe-untracked.json")
+    probe.write_text("{}")
+    try:
+        status = archive.git_state()["status"]
+    finally:
+        probe.unlink()
+    assert not any("zz-probe-untracked" in line for line in status)
