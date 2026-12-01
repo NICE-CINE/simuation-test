@@ -2,8 +2,9 @@
 
 > **Statut** : design (phase 2 de la mission « algos v2 », 30 nov. 2026),
 > branche `feat/algos-v2`, révisé après la baseline v1 et le run de
-> diagnostic. Rien n'est encore implémenté. Plan :
-> `docs/superpowers/plans/2026-11-30-spray_wait-v2.md`.
+> diagnostic. **Implémenté et validé le 1er déc. 2026** : seule H1
+> (`useful_links_only`) est retenue, H2 et H3 sont retirées du code (§8).
+> Plan : `docs/superpowers/plans/2026-11-30-spray_wait-v2.md`.
 
 ## Objectif
 
@@ -355,3 +356,22 @@ dans le code.
 `network.py`, `SimulationConfig` et ses défauts (la perte de port reste un
 `--set`), les autres algorithmes, `SprayAndWaitRouting` et ses défauts, les
 scripts de sweep.
+
+## 8. Résultats (1er déc. 2026)
+
+Décision et chiffres complets : `docs/algorithmes/specs/SPRAY-WAIT-V2.md` et
+`docs/resultats/2026-12-01-optimisation-v2.md` (§4.2, §5.2, §6 b).
+
+- Sweep d'ablation `archives/2026-12-01_13-50-43_sweep_spray_wait_v2.csv`
+  (commit `efd46c4`) : la variante v1 redonne la baseline graine par graine.
+- **H1 retenue** : 95,95 % contre 91,39 % (+4,56 points, positif sur chaque
+  graine), overhead ×0,92, énergie algo ×0,26.
+- **H2 rejetée** : retirée de H1 + H2 + H3, elle fait −0,33 point ; elle
+  baisse pourtant l'énergie algo de 32 % ajoutée à H1, sans gain de livraison.
+- **H3 rejetée** sur le garde-fou : H1 + H3 livre 98,76 % mais l'overhead
+  passe à ×5,60 (×2,06 encore à 300 s).
+- Validation (adoption 0,5, graines 42 1 2 3,
+  `archives/2026-12-01_16-30-50_comparaison_small.csv`) : 95,79 % contre
+  90,31 %, +5,48 ± 0,98 point, positif sur les quatre graines.
+- Limite : le gain repose sur la découverte parfaite des voisins par le
+  simulateur (borne haute, voir `docs/algorithmes/spray_wait_v2.md`).
