@@ -6,6 +6,7 @@ from .beacon_priority import BeaconPriorityRouting
 from .bitchat import BitchatRouting
 from .bubble_f import BubbleFRouting
 from .dasfv import DasfVRouting
+from .dasfv_v2 import DasfVV2Routing
 from .eco_sf import EcoSfRouting
 from .epidemic import EpidemicRouting
 from .fresh_spray import FreshSprayRouting
@@ -27,6 +28,7 @@ _FACTORIES: Dict[str, Callable[[int, int], RoutingAlgorithm]] = {
     "prophet": lambda seed, copies: ProphetRouting(),
     "beacon_priority": lambda seed, copies: BeaconPriorityRouting(),
     "dasfv": lambda seed, copies: DasfVRouting(),
+    "dasfv_v2": lambda seed, copies: DasfVV2Routing(),
     "gossip_a": lambda seed, copies: GossipARouting(seed=seed),
     "bubble_f": lambda seed, copies: BubbleFRouting(),
     "managed_flood": lambda seed, copies: ManagedFloodRouting(),
