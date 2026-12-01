@@ -10,7 +10,7 @@ from festival_ble_sim.routing.registry import build_routing
 from festival_ble_sim.simulation import run_simulation
 
 # Every v2 rule at its v1 value: DasfVV2Routing(**V1_KWARGS) must be dasfv.
-V1_KWARGS = {"hold_when_destination_seen": False, "reinjection_schedule_s": None}
+V1_KWARGS = {"hold_when_destination_seen": False, "reinjection_schedule_s": None, "k_min": 2}
 
 
 def _node(node_id):
@@ -141,3 +141,12 @@ def test_an_acked_source_drops_its_empty_copy():
     assert src.buffer[msg.msg_id].routing_state["tokens"] == 0
     src.learn_ack(msg.msg_id, 1800.0)
     assert msg.msg_id not in src.buffer and msg.msg_id not in src.outbox
+
+
+def test_v2_floors_the_crowd_budget_at_four_copies():
+    holder = _node(1)
+    for algo, expected in ((DasfVRouting(), 2), (DasfVV2Routing(), 4)):
+        algo.on_tick(0.0, {holder.id: [_node(1000 + i) for i in range(400)]})
+        msg = _msg(src_id=5)
+        algo.decide(msg, holder, _node(2), now=0.0)
+        assert msg.routing_state["tokens"] == expected

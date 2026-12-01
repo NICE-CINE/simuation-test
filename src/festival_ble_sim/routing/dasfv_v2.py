@@ -18,9 +18,10 @@ class DasfVV2Routing(DasfVRouting):
         self,
         hold_when_destination_seen: bool = True,
         reinjection_schedule_s: Optional[Tuple[float, ...]] = (180.0, 600.0),
+        k_min: int = 4,
         **kwargs: Any,
     ) -> None:
-        super().__init__(**kwargs)
+        super().__init__(k_min=k_min, **kwargs)
         self._hold_when_destination_seen = hold_when_destination_seen
         self._reinjection_schedule_s = tuple(reinjection_schedule_s or ())
 
