@@ -216,7 +216,7 @@ pour `compare_algorithms.py`, qui sinon tourne sans bornes). Module :
         [--random-charge] [--no-outside-friends] [--no-lost-messages] [--schedule] [--churn] \
         [--no-gps-noise] [--max-links 4] [--set traffic.message_ttl_s=900 ...]
 
-Lance automatiquement la matrice {epidemic, spray_wait, prophet,
+Lance automatiquement la matrice {epidemic, spray_wait, spray_wait_v2, prophet,
 beacon_priority, dasfv, dasfv_v2, gossip_a, bubble_f, managed_flood, tide, tide_g, tide_g2, fresh_spray, geo_spray_focus, eco_sf, band_fanout, bitchat, horizon} sans bornes (avec `--with-beacons` : x {avec `--beacon-count` (defaut 6)/sans bornes}) avec le meme seed pour chaque run
 (comparabilite equitable) et affiche un tableau comparatif
 (taux de livraison, latence, sauts, overhead, energie, drops).
