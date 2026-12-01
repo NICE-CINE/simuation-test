@@ -5,9 +5,10 @@
 > (`archives/2026-11-30_12-08-26_comparaison_small.csv`, analysée dans
 > `docs/resultats/2026-11-30-baseline-v1.md`) et le run de diagnostic des
 > graines 1 et 2 (annexe). **Résultat : négatif, arrêt avant le code** (§7).
-> Le critère de +1 point est hors d'atteinte : les seuls messages perdus le
-> sont parce que leur destination a quitté le site. Aucune ligne de code
-> n'a été écrite. Plan : `docs/superpowers/plans/2026-11-30-gossip_a-v2.md`
+> Le critère de +1 point est hors d'atteinte : le plafond du gain est de
+> 0,42 point. Tous les messages perdus ont une destination partie avant
+> l'expiration. Le diagnostic ne dit pas si elle était joignable avant son
+> départ. Aucune ligne de code n'a été écrite. Plan : `docs/superpowers/plans/2026-11-30-gossip_a-v2.md`
 > (arrêté à sa Task 0).
 
 ## Objectif
@@ -22,9 +23,12 @@ rendu exactement le rapport de la v1.
 aucune idée ne peut être retenue.** Le gain moyen d'une règle est borné par
 `100 − livraison moyenne v1`, soit 0,42 point ici (0,29 à 0,56 selon la
 graine). Le critère (+1 point en moyenne et positif sur chaque graine) est
-donc hors d'atteinte par construction. Le diagnostic ajoute une seconde
-raison : les messages restants sont tous perdus parce que leur destination
-est partie du site (§3.3), ce qu'aucun routage ne rattrape. Les critères
+donc hors d'atteinte par construction. Le diagnostic va dans le même sens
+sans le démontrer (§3.3). Tous les messages perdus ont une destination
+partie avant l'expiration, mais rien ne dit qu'elle était injoignable avant
+son départ. La part rattrapable par le routage est bornée par le plafond de
+0,42 point. Elle est probablement proche de 0, vu les centaines de copies
+par message. Les critères
 restent ceux de l'utilisateur (§1) : il a été informé et peut en changer.
 Les hypothèses du §5 sont gardées pour référence, avec ce qu'elles
 pourraient gagner sur d'autres métriques.
@@ -95,18 +99,26 @@ graine, 0,36 / 0,56 / 0,46 / 0,29 (`docs/resultats/2026-11-30-baseline-v1.md`
    `max_concurrent_links = 6`), mais `on_tick` compte tous les voisins à
    portée. **Mesuré** : la densité moyenne au-delà de `K_FLOOD` est de 93
    voisins (graines 1 et 2), donc `p = 4 / 93 ≈ 0,043`, ramené à
-   `P_MIN = 0,05`. Sur ~26 millions de tirages par run, 57 % sont dans
-   ]0 ; 0,1[, 32 % valent 0 (suppression par compteur) et 2,2 % valent 1
-   (`hops < K_FLOOD`). La livraison n'en souffre pas : chaque message non
-   livré avait 604 à 862 copies au plus fort (médiane 604 sur la graine 1,
-   722 sur la graine 2), soit plus de la moitié des 1 000 téléphones.
-2. **Les liens : peu vers les amis, mais un quart pour rien.** Hypothèse de
+   `P_MIN = 0,05`. Les tirages se répartissent ainsi :
+
+   | Graine | Tirages | ]0 ; 0,1[ | 0 (suppression par compteur) | 1 (`hops < K_FLOOD`) |
+   |---|---|---|---|---|
+   | 1 | 26,1 M | 57 % | 32 % | 2,2 % |
+   | 2 | 24,6 M | 55 % | 34 % | 2,2 % |
+
+   La propagation reste large. Au plus fort, la moitié au moins des messages
+   non livrés avaient plus de 600 copies, sur 1 000 téléphones : médiane de
+   604 copies sur la graine 1 et de 722 sur la graine 2, maximum de 860 et
+   862.
+2. **Les liens : peu vers les amis, un quart sans copie transmise.** Hypothèse de
    départ : le `select_links` de la base (destinations d'abord, puis les
    plus proches) relie surtout les membres du groupe. **Réfuté** : 5,1 %
    des ouvertures seulement vont vers un ami. En revanche, sur
    3,9 ouvertures par téléphone et par minute, 23 à 24 % rappellent un pair
    déjà relié dans les 300 s, et 27 à 28 % ne transportent aucune copie
    pendant les 12 s d'établissement et les 30 s d'inactivité qui suivent.
+   Ces liens ne sont pas tout à fait vides : ils échangent les jetons de
+   purge et les résumés.
    Les connexions font 94,7 % de l'énergie algo (baseline) : 37,4 sur
    39,5 mAh/tél. sur la graine 1.
 3. **Porteur sans rien à propager : rare.** Seuls 1,8 à 2,0 % des appels à
@@ -118,12 +130,17 @@ graine, 0,36 / 0,56 / 0,46 / 0,29 (`docs/resultats/2026-11-30-baseline-v1.md`
 5. **Les tampons sont saturés.** Ils sont remplis à 82 % en moyenne et
    pleins dans 21 à 23 % des relevés. Il y a ~530 000 évictions par run,
    presque toutes par `choose_eviction`, dont ~1 250 de messages propres.
-   **Aucune perte n'en découle** : aucun message n'a vu toutes ses copies
-   disparaître avant l'expiration.
+   Le diagnostic ne classe aucun message non livré en « copies disparues ».
+   **Ce n'est pas une preuve d'absence de perte par éviction** : le script
+   teste `dst_left_site` en premier. Un message dont la destination est
+   partie avant l'expiration et dont toutes les copies ont aussi disparu est
+   donc compté là. Les pertes par éviction sont seulement bornées par le
+   plafond de 0,42 point.
 6. **Pertes que le routage ne peut pas rattraper.** Avec `--churn`
    (arrivée uniforme sur 30 min, séjour uniforme de 30 min à 3 h), 30 % des
-   téléphones partent avant la fin des 5 400 s mesurées + cooldown
-   (`(3 600 − 900) / 9 000`). Ce sont les seules pertes mesurées (§3.3).
+   téléphones partent avant la fin des 5 400 s (3 600 s mesurées + 1 800 s
+   de cooldown ; `(3 600 − 900) / 9 000`). Tous les messages perdus ont
+   une destination partie avant l'expiration (§3.3).
    Aucun téléphone n'est mort de batterie (`dead_node_count = 0`).
 7. **Perte de port (PR #52)** : elle n'apparaît nulle part dans les pertes.
    Son seul effet visible est dans les octets retransmis (~1,1 Go par run).
@@ -134,8 +151,8 @@ graine, 0,36 / 0,56 / 0,46 / 0,29 (`docs/resultats/2026-11-30-baseline-v1.md`
    68 à 72 s en moyenne et 148 à 162 s au 90ᵉ centile. Ces délais sont
    relevés toutes les 10 s, à ±10 s près. Ce dernier saut vaut à lui seul
    environ la moitié de la latence moyenne (140 à 146 s). C'est là que se
-   perd l'objectif ≤ 2 min, tenu par 49 % des messages seulement (93 % en
-   ≤ 5 min, 99,3 % en ≤ 10 min). Une partie s'explique par l'établissement
+   perd l'objectif ≤ 2 min, tenu par 49 % des messages seulement (91 à
+   93 % en ≤ 5 min, 99,3 % en ≤ 10 min). Une partie s'explique par l'établissement
    de la connexion (12 s). Le reste vient de la file d'attente avant
    d'obtenir une place de lien chez la destination, que le diagnostic n'a
    pas mesurée.
@@ -143,21 +160,30 @@ graine, 0,36 / 0,56 / 0,46 / 0,29 (`docs/resultats/2026-11-30-baseline-v1.md`
 ### 3.3 Où se perdent les messages restants
 
 Classement des messages spontanés mesurés non livrés par le run de
-diagnostic, dans l'ordre de priorité du script :
+diagnostic, dans l'ordre de priorité du script. Chaque message va dans la
+première catégorie qui s'applique, donc `dst_left_site`, testée en premier,
+capte tout message dont la destination est partie avant l'expiration, même
+25 min après la création.
 
 | Catégorie | Signification | Rattrapable ? | Graine 1 | Graine 2 |
 |---|---|---|---|---|
-| `dst_left_site` | destination partie (churn) avant l'expiration | non | **0,365 pt (7 messages)** | **0,559 pt (10 messages)** |
+| `dst_left_site` | destination partie (churn) avant l'expiration | inconnu : le diagnostic ne dit pas si elle était joignable avant son départ | **0,365 pt (7 messages)** | **0,559 pt (10 messages)** |
 | `dst_battery_dead` | destination morte (batterie) | non | 0 | 0 |
 | `never_left_source_*` | aucune copie n'a quitté la source | à peine | 0 | 0 |
 | `copies_gone_*` | toutes les copies ont disparu avant l'expiration | oui (B2) | 0 | 0 |
 | `dst_in_range_of_holder_not_delivered` | destination à portée d'un porteur, sans livraison | en partie (B4) | 0 | 0 |
 | `dst_never_in_range_of_holder` | destination présente, jamais à portée d'un porteur | en partie (A, B1) | 0 | 0 |
 
-**100 % des pertes viennent de destinations parties.** Le reliquat
-rattrapable par le routage vaut 0 point sur les deux graines : c'est la
-seconde preuve, indépendante du plafond, qu'aucune règle ne peut gagner de
-la livraison sur ce scénario.
+**Tous les messages perdus ont une destination partie avant
+l'expiration.** Le diagnostic ne dit pas si elle était joignable avant son
+départ : on ne peut pas en conclure que ces pertes sont inévitables, ni
+que les autres catégories sont vraiment vides, puisqu'elles ne sont testées
+qu'après `dst_left_site`. La part rattrapable par le routage est seulement
+bornée par le plafond de 0,42 point. Elle est probablement proche de 0 :
+la moitié au moins de ces messages avaient plus de 600 copies au plus fort.
+La porte repose sur le plafond seul ; il aurait fallu un nouveau run (heure
+du départ comparée à la première présence à portée d'un porteur) pour en
+faire une seconde preuve, et ce run n'est pas nécessaire.
 
 ### 3.4 Run de diagnostic
 
@@ -233,7 +259,8 @@ tourne encore, `py-spy dump --pid <pid du worker>` (quelques fois), ou
 
 Elles étaient prévues comme paramètres de constructeur de
 `GossipAV2Routing`, désactivées = code de la v1, et aucune ne touchait
-`decide`. Aucune ne peut gagner de livraison sur ce scénario (§3.3). Le
+`decide`. Aucune ne peut gagner plus de 0,42 point de livraison sur ce
+scénario (plafond, §3.1). Le
 « potentiel » de chacune porte sur les autres métriques et servira si
 l'utilisateur fixe un autre critère : part ≤ 2 min, overhead, énergie
 algo, temps de calcul.
@@ -243,7 +270,8 @@ algo, temps de calcul.
 - **Mécanisme** : relever `p` au-delà de `K_FLOOD` (`c=12.0`, `k_flood=3`,
   `k_sup=6`) pour compenser la densité gonflée par la portée de 50 m.
 - **Après diagnostic** : la propagation n'est pas le goulot. Le premier
-  saut part en 0,5 s et un message non livré a des centaines de copies. Le
+  saut part en 0,5 s et la moitié au moins des messages non livrés ont eu
+  plus de 600 copies. Le
   relèvement ajouterait des copies dans des tampons déjà pleins à 82 %,
   donc de l'overhead, des évictions et du CPU.
 - **Potentiel** : nul sur la livraison, faible sur la part ≤ 2 min (perdue
@@ -265,10 +293,11 @@ algo, temps de calcul.
   ex aequo. C'est le terme « nouveauté » du §6.1 de la spec d'origine.
 - **Après diagnostic** : la prémisse « les liens vont aux amis » est
   réfutée (5 %). En revanche, 23 % des ouvertures rappellent un pair relié
-  il y a moins de 5 min et 27 % ne servent à rien. Or les connexions font
+  il y a moins de 5 min et 27 % ne transmettent aucune copie (elles
+  échangent quand même jetons de purge et résumés). Or les connexions font
   94,7 % de l'énergie algo.
 - **Potentiel** : énergie algo. Si l'idée supprimait toutes les ouvertures
-  inutiles, le gain resterait inférieur à ~27 % de la part « ouverture » de
+  sans copie transmise, le gain resterait inférieur à ~27 % de la part « ouverture » de
   l'énergie de connexion, la part « tenue » ne bougeant pas. En pratique,
   le gain serait bien moindre, et des liens plus longs coûtent des renvois.
   Effet sur la part ≤ 2 min incertain.
@@ -286,10 +315,11 @@ algo, temps de calcul.
 
 - **Mécanisme** : dans `choose_eviction`, une source évince ses propres
   messages en dernier, tant qu'ils ne sont ni purgés ni expirés.
-- **Après diagnostic** : cible nulle. Il y a bien ~1 250 évictions de
-  messages propres par run, mais aucun message n'a perdu toutes ses
-  copies.
-- **Potentiel** : aucun sur ce scénario. **Coût, RAM** : nuls. **Oracle** :
+- **Après diagnostic** : cible non mesurable. Il y a ~1 250 évictions de
+  messages propres par run, et la catégorie « copies disparues » est vide.
+  Mais elle n'est testée qu'après `dst_left_site` (§3.3), qui peut la
+  masquer.
+- **Potentiel** : au plus le plafond de 0,42 point, probablement proche de 0. **Coût, RAM** : nuls. **Oracle** :
   aucun (`message.src_id`).
 - **Références** : K. Fall, *A Delay-Tolerant Network Architecture for
   Challenged Internets*, SIGCOMM 2003 ; A. Lindgren, K. S. Phanse,
@@ -314,7 +344,8 @@ algo, temps de calcul.
 - **Mécanisme** : `select_links` n'ouvre de liens vers des non-destinations
   que dans `max_links − reserved_dst_slots` places ; les destinations
   passent toujours.
-- **Après diagnostic** : sa catégorie de pertes est vide. En revanche, le
+- **Après diagnostic** : sa catégorie de pertes est vide, mais elle n'est
+  testée qu'après `dst_left_site` (§3.3). En revanche, le
   dernier saut (de « destination à portée » à la livraison) prend 49 s en
   médiane et ~150 s au 90ᵉ centile, alors que le premier prend 0,5 s. C'est
   ce délai qui plafonne la part ≤ 2 min à 49 %.
@@ -371,15 +402,17 @@ algo, temps de calcul.
 - **Porte de la Task 0 : fermée.** Plafond du gain moyen 0,42 point (0,29
   à 0,56 par graine), inférieur au +1 point exigé
   (`docs/resultats/2026-11-30-baseline-v1.md` §3).
-- **Diagnostic** : 100 % des pertes viennent de destinations parties du
-  site ; 0 point rattrapable par le routage (§3.3).
+- **Diagnostic** : tous les messages perdus ont une destination partie
+  avant l'expiration. Le diagnostic ne dit pas si elle était joignable avant
+  son départ. La part rattrapable est bornée par le plafond de 0,42 point,
+  et probablement proche de 0 vu les plus de 600 copies par message (§3.3).
 - **Décision de l'orchestrateur, critères de l'utilisateur inchangés** :
   arrêt avant le code. Aucun fichier `gossip_a_v2`, aucune entrée de
   registre, aucun sweep de phase A ni d'ablation. `gossip_a` reste tel
   quel.
 - Ce que les données disent au-delà du critère : la part ≤ 2 min (49 %)
-  est perdue au dernier saut (B4) ; un quart des ouvertures de lien ne sert
-  à rien (B1) ; le run à l'adoption 0,5 est limité par le CPU,
+  est perdue au dernier saut (B4) ; un quart des ouvertures de lien ne
+  transmet aucune copie (B1) ; le run à l'adoption 0,5 est limité par le CPU,
   vraisemblablement par la synchronisation des jetons de purge (C).
 
 ## Hors périmètre
@@ -408,8 +441,8 @@ reprises ici.
 | Sauts / overhead | 3,35 / 474,3 | 3,41 / 472,6 |
 | Énergie algo / dont connexions (mAh/tél.) | 39,48 / 37,36 | 38,95 / 36,90 |
 | Octets retransmis | 1,10 Go | 1,03 Go |
-| Non livrés : `dst_left_site` (autres catégories : 0) | 7 (0,365 pt) | 10 (0,559 pt) |
-| Copies max. d'un message non livré, p50 / moy. | 604 / 645 | 722 / 727 |
+| Non livrés : `dst_left_site`, testée en premier (autres catégories : 0) | 7 (0,365 pt) | 10 (0,559 pt) |
+| Copies au plus fort d'un message non livré, p50 / moy. / max. | 604 / 645 / 860 | 722 / 727 / 862 |
 | Ouvertures de lien / par tél. et par min | 265 978 / 3,96 | 262 128 / 3,92 |
 | Part vers un ami / rappel < 300 s / sans copie | 5,1 % / 22,7 % / 27,8 % | 5,1 % / 23,8 % / 27,0 % |
 | `select_links` sans rien à propager (avec destination à portée) | 1,78 % (0,008 %) | 2,05 % (0,013 %) |
