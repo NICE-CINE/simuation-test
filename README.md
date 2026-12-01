@@ -104,7 +104,7 @@ balayages).
 
 Options disponibles :
 - `--routing` : `epidemic` (defaut), `spray_wait`, `prophet`,
-  `beacon_priority`, `dasfv`, `gossip_a`, `bubble_f`, `managed_flood`, `tide`, `tide_g`, `tide_g2`, `fresh_spray`, `geo_spray_focus`, `eco_sf`, `band_fanout`, `bitchat` ou `horizon` (un seul choix a la fois, pas de `|`).
+  `beacon_priority`, `dasfv`, `dasfv_v2`, `gossip_a`, `bubble_f`, `managed_flood`, `tide`, `tide_g`, `tide_g2`, `fresh_spray`, `geo_spray_focus`, `eco_sf`, `band_fanout`, `bitchat` ou `horizon` (un seul choix a la fois, pas de `|`).
   `band_fanout` n'a pas d'option dediee : `main.py` le lance avec ses
   defauts (`fanout=3`, `max_hops=4`, bande 40-60 %, purge activee) et
   `--seed` pour le tirage des relais ; pour faire varier ses parametres,
@@ -217,7 +217,7 @@ pour `compare_algorithms.py`, qui sinon tourne sans bornes). Module :
         [--no-gps-noise] [--max-links 4] [--set traffic.message_ttl_s=900 ...]
 
 Lance automatiquement la matrice {epidemic, spray_wait, prophet,
-beacon_priority, dasfv, gossip_a, bubble_f, managed_flood, tide, tide_g, tide_g2, fresh_spray, geo_spray_focus, eco_sf, band_fanout, bitchat, horizon} sans bornes (avec `--with-beacons` : x {avec `--beacon-count` (defaut 6)/sans bornes}) avec le meme seed pour chaque run
+beacon_priority, dasfv, dasfv_v2, gossip_a, bubble_f, managed_flood, tide, tide_g, tide_g2, fresh_spray, geo_spray_focus, eco_sf, band_fanout, bitchat, horizon} sans bornes (avec `--with-beacons` : x {avec `--beacon-count` (defaut 6)/sans bornes}) avec le meme seed pour chaque run
 (comparabilite equitable) et affiche un tableau comparatif
 (taux de livraison, latence, sauts, overhead, energie, drops).
 
@@ -675,6 +675,15 @@ un fichier par algorithme dans `docs/algorithmes/specs/`.
   l'instance partagee, politique batterie (refus des pairs a batterie
   critique, evacuation acceleree du porteur a batterie faible), et purge
   des copies par l'ACK du moteur (voir "ACK et metadonnees").
+- `dasfv_v2` (`routing/dasfv_v2.py`) — sous-classe de `dasfv` qui ajoute les
+  regles retenues par l'ablation du 1er dec. 2026 : un porteur qui entend
+  lui-meme la destination garde sa copie au lieu de la relayer
+  (`hold_when_destination_seen`), et budget initial d'au moins 4 copies
+  (`k_min=4`). Chaque regle est un parametre du constructeur ; sa valeur v1
+  redonne `dasfv` (`docs/algorithmes/dasfv_v2.md`). Son enregistrement au
+  registre l'ajoute aussi a la liste par defaut de
+  `scripts/compare_algorithms.py` (`ALGORITHMS = ROUTING_NAMES`) : une
+  comparaison sans `--algorithms` compte un run de plus par graine.
 - `gossip_a` (`routing/gossip_a.py`) — GOSSIP-A, gossip probabiliste
   adaptatif a la densite avec anti-entropie, reduit lui aussi au
   sous-ensemble reseau (pas de crypto/etiquettes/PoW/SOS) : probabilite de

@@ -354,3 +354,49 @@ perte de port), les autres algorithmes, `DasfVRouting` et ses défauts.
 - Un test unitaire par idée dans `tests/test_routing_dasfv_v2.py`, dans le
   style de `tests/test_routing_dasfv.py`.
 - Les CSV et `.json` des sweeps sont archivés dans `archives/` et commités.
+
+## Résultats
+
+### Ablation (1er déc. 2026)
+
+`archives/2026-12-01_12-11-10_sweep_dasfv_v2.csv` (+ `.json`), commit
+`943dc28`, arbre propre, 36 runs (9 variantes × graines 1 à 4), scénario de
+réglage. **Contrôle de déterminisme :** la variante v1 redonne la baseline
+`dasfv` (`archives/2026-11-30_12-08-26_comparaison_small.csv`) ligne à
+ligne : écart +0,00 sur chaque graine, overhead et énergie algo ×1,00.
+
+Écarts de livraison en points contre la v1 (91,79 ± 1,49 %), par graine
+1 / 2 / 3 / 4 ; garde-fous en rapport à la v1 :
+
+| Variante | Livraison (%) | Écart moyen | Par graine | Overhead | Énergie algo | ≤ 2 min | ≤ 10 min | Latence (s) | Sauts | Règle |
+|---|---|---|---|---|---|---|---|---|---|---|
+| V1 | 91,79 ± 1,49 | — | — | ×1,00 | ×1,00 | 27,5 % | 74,1 % | 361 | 8,50 | — |
+| H1 seule | 96,17 ± 1,85 | +4,38 | +5,42 / +3,69 / +4,22 / +4,19 | ×0,54 | ×0,97 | 32,2 % | 83,5 % | 297 | 4,66 | PASS |
+| H2 `k_min=4` seule | 93,30 ± 2,31 | +1,51 | +1,82 / +1,01 / +0,98 / +2,21 | ×1,07 | ×1,00 | 27,7 % | 75,9 % | 353 | 8,52 | PASS |
+| H2 `k_min=8` seule | 97,63 ± 0,94 | +5,84 | +6,73 / +5,98 / +5,66 / +5,00 | ×1,63 | ×1,01 | 35,8 % | 86,4 % | 275 | 8,48 | échec (overhead) |
+| H3 seule | 98,07 ± 0,65 | +6,28 | +6,83 / +7,27 / +5,83 / +5,18 | ×1,78 | ×1,01 | 28,7 % | 86,7 % | 286 | 7,14 | échec (overhead) |
+| H1 + H2 (k=4), **retenue** | 97,25 ± 1,12 | +5,46 | +6,00 / +5,25 / +5,83 / +4,77 | ×0,60 | ×0,98 | 34,3 % | 85,9 % | 285 | 4,73 | PASS |
+| H1 + H3 | 98,70 ± 0,28 | +6,91 | +7,46 / +7,83 / +6,99 / +5,35 | ×1,09 | ×1,02 | 31,8 % | 91,3 % | 252 | 4,00 | (H3 non candidate) |
+| H2 + H3 | 98,55 ± 0,11 | +6,76 | +7,19 / +7,49 / +6,99 / +5,35 | ×1,93 | ×1,01 | 29,2 % | 88,4 % | 275 | 7,26 | (H3 non candidate) |
+| H1 + H2 + H3 | 98,91 ± 0,25 | +7,12 | +7,66 / +7,71 / +7,22 / +5,88 | ×1,19 | ×1,02 | 33,6 % | 92,5 % | 241 | 4,13 | (H3 non candidate) |
+
+Décision (règle fixe du plan, Task 6) :
+
+1. Candidates : H1 et H2 `k_min=4` passent seules. H3 et `k_min=8` livrent
+   plus mais dépassent le garde-fou d'overhead (×1,78 et ×1,63) : elles ne
+   sont pas candidates.
+2. C = {H1, H2 k=4} passe contre la v1 (+5,46 points, positif sur chaque
+   graine, overhead ×0,60, énergie ×0,98).
+3. Interactions : C contre H2 seule (C moins H1) : +3,96 (+4,17 / +4,25 /
+   +4,85 / +2,56) ; C contre H1 seule (C moins H2) : +1,08 (+0,57 / +1,57 /
+   +1,62 / +0,58). Les deux restent.
+
+H3 est retirée du code ; `dasfv_v2` a pour défauts
+`hold_when_destination_seen=True` et `k_min=4`. Pas de sweep de
+confirmation : toutes les lignes utiles ont été lancées.
+
+À noter pour une suite : H3 passe le garde-fou dès qu'elle est combinée à
+H1 (H1 + H3 : overhead ×1,09, +6,91 points ; H1 + H2 + H3 : ×1,19,
++7,12 points), car H1 supprime la plupart des relais. La règle « candidate
+seule d'abord » l'a écartée ; la reprendre demanderait une nouvelle
+décision de méthode.
