@@ -86,9 +86,11 @@ idée ne peut passer le critère. Il est même plus bas en pratique : sur la
 graine 1, 11 des 16 messages non livrés ont un destinataire parti du site
 (§2.3, point f), donc au plus 5 messages (0,26 point) sont récupérables.
 
-Validation (adoption 0,5, graine 1, information de l'orchestrateur) :
-`horizon` v1 livre 98,1 %, en 5 h 11 par run (en partie avec le CPU de la
-VM surchargé), pic RSS < 1 Go.
+Validation (adoption 0,5) : baseline v1 finie,
+`archives/2026-11-30_17-59-16_comparaison_small.csv`, `horizon`
+98,48 ± 0,55 % sur les graines 42 1 2 3 ; 5 h 11 par run sur la graine 1
+(en partie avec le CPU de la VM surchargé), pic RSS < 1 Go. Si le plan est
+repris, ces lignes remplacent les runs v1 de la validation.
 
 ### 2.3 Ce que le diagnostic apprend
 
@@ -138,8 +140,11 @@ millions d'`IGNORE` viennent de la réserve (`hops ≥ ttl_hops − 5`) ; dans
 39 % d'entre eux (63,7 millions), `fresh_spray` aurait transmis. Ce
 blocage ne coûte pas de livraison (point f) ; il limite l'overhead.
 
-**(f) Aucune perte par éviction.** 168 évictions sur le run (3 de messages
-propres, 0 de copie à plusieurs jetons). Des 16 messages spontanés non
+**(f) Aucune perte par éviction.** 169 évictions sur le run
+(`buffer_eviction_count` de la baseline, graine 1) ; 168 passent par
+`choose_eviction` (sonde du diagnostic : 3 de messages propres, 0 de copie
+à plusieurs jetons), la dernière est un message créé dans un tampon plein
+(`traffic.py` stocke sans ce hook). Des 16 messages spontanés non
 livrés, aucun n'a perdu ses copies avant le TTL : 11 ont un destinataire
 parti du site, 5 un destinataire présent jamais atteint.
 
@@ -172,8 +177,12 @@ Mécanismes que le diagnostic chiffre ci-dessus :
 - Hors tirage, une copie à `hops ≥ ttl_hops − horizon_hops` = 3 ne se
   réplique plus.
 - `_next_hop` départage les voisins à distance égale par la distance réelle
-  (`node.position`) : héritée telle quelle, c'est l'équivalent d'un RSSI
-  mesuré sur l'annonce reçue.
+  (`node.position`). **C'est un oracle hérité de la v1**, présenté comme
+  l'équivalent d'un RSSI mesuré sur l'annonce reçue, mais sans le bruit ni
+  le fading d'un vrai RSSI. Une v2 reprise l'hérite sans le changer et
+  doit le dire dans le « Non modélisé » de sa spec
+  (`docs/algorithmes/specs/HORIZON-V2.md`) ; H1 en réduit le poids (un
+  contact qui progresse est accepté sans ce départage).
 
 ## 3. Hypothèses (pour référence)
 
@@ -185,7 +194,7 @@ chacune pourrait apporter si l'utilisateur fixe un autre critère.
 | H1 | `pull_any_progress` (`False`) | 3,9 % des attentes de tirage avaient un contact connecté qui progressait (d) | faible : un peu de part ≤ 2 min |
 | H2 | `announce_load_share` (`None`) | annonces = 30,6 % du temps radio, 44 % de réceptions utiles, 31 % du temps de calcul (a, g) | **temps de calcul** (le plus fort), part ≤ 2 min (budget rendu aux données), énergie algo (au plus les 4,0 mAh hors connexions) |
 | H3 | `fair_truncation` (`False`) | 99 % des annonces tronquées, champ absent pour 64 % des porteurs à 2-5 sauts (b) | part ≤ 2 min (plus de tirages) |
-| H4 | `keep_precious_on_eviction` (`False`) | 168 évictions, aucun message perdu par éviction (f) | aucun : **sans objet** dans ce scénario |
+| H4 | `keep_precious_on_eviction` (`False`) | 169 évictions, aucun message perdu par éviction (f) | aucun : **sans objet** dans ce scénario |
 | H5 | `reserve_hops` (`None` = 5) | 39 % des blocages de la réserve auraient transmis (e) | part ≤ 2 min peut-être, au prix de l'overhead (garde-fou de +20 %) |
 
 ### H1 — Tirage vers tout lien prêt qui progresse (`pull_any_progress`, v1 : `False`)
@@ -230,6 +239,15 @@ chacune pourrait apporter si l'utilisateur fixe un autre critère.
   voisins du tick, donc un vecteur ancien ne peut au pire que mal orienter
   un tirage, borné par le TTL de sauts. Témoin sans code :
   `announce_period_s=30.0;entry_ttl_s=90.0`.
+- **Faiblesse : rétroaction bornée.** `n` compte les émetteurs dont le
+  vecteur est encore retenu, soit jusqu'à 3 de leurs périodes : un voisin
+  parti reste compté jusqu'à 3 périodes, `n` est surestimé, la période
+  s'allonge, et la rétention avec elle. La boucle est positive mais bornée
+  par le renouvellement des voisins (84 % des paires à 30 m encore à portée
+  après 100 s, revue de réalisme §3.2). Compter seulement les vecteurs
+  reçus depuis moins de `entry_ttl_s` sous-compterait au contraire les
+  voisins dont la période dépasse 15 s, et ferait osciller la période. À
+  surveiller (`_periods`) si l'idée est un jour balayée.
 - **Coût radio/énergie.** +2 octets par annonce, facturés comme le reste de
   l'annonce (`control_broadcasts`). Moins d'octets d'annonce émis et reçus.
 - **RAM.** Un flottant par nœud : négligeable. **CPU.** Le plus fort gain
@@ -259,7 +277,7 @@ chacune pourrait apporter si l'utilisateur fixe un autre critère.
 - **Mécanisme.** `choose_eviction` évince, dans l'ordre FIFO, la première
   copie qui n'est ni un message du nœud, ni une copie à plusieurs jetons,
   ni une copie arrivée par tirage (marquée dans `on_forward`).
-- **Diagnostic.** Sans objet ici : 168 évictions par run et aucun message
+- **Diagnostic.** Sans objet ici : 169 évictions par run et aucun message
   perdu par éviction. L'idée ne vaudrait que dans un scénario où les
   tampons débordent (ancienne radio : 1,8 million d'évictions par run).
 - **Coût, RAM, CPU.** Aucun octet ; une clé dans `routing_state` des copies
