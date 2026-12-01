@@ -103,7 +103,7 @@ l'aide complete de chaque script (`compare_algorithms.py` et les deux
 balayages).
 
 Options disponibles :
-- `--routing` : `epidemic` (defaut), `spray_wait`, `prophet`,
+- `--routing` : `epidemic` (defaut), `spray_wait`, `spray_wait_v2`, `prophet`,
   `beacon_priority`, `dasfv`, `gossip_a`, `bubble_f`, `managed_flood`, `tide`, `tide_g`, `tide_g2`, `fresh_spray`, `geo_spray_focus`, `eco_sf`, `band_fanout`, `bitchat` ou `horizon` (un seul choix a la fois, pas de `|`).
   `band_fanout` n'a pas d'option dediee : `main.py` le lance avec ses
   defauts (`fanout=3`, `max_hops=4`, bande 40-60 %, purge activee) et
@@ -131,7 +131,7 @@ Options disponibles :
 - `--duration`, `--num-festivaliers`, `--seed`
 - `--archive-dir DOSSIER` : dossier d'archive (defaut `archives`)
 - `--output CHEMIN` : copie optionnelle du rapport, en plus de l'archive
-- `--spray-initial-copies` : propre a `spray_wait` (defaut 8)
+- `--spray-initial-copies` : propre a `spray_wait` et `spray_wait_v2` (defaut 8)
 - `--replay-html` : ecrit un replay de la simulation dans
   `<archive-dir>/replay/`, sous `<date>_<algo>.html` + `<date>_<algo>.data.js`
   (voir "Visualisation / replay" plus bas)
@@ -659,6 +659,10 @@ un fichier par algorithme dans `docs/algorithmes/specs/`.
   d'overhead.
 - `spray_wait` (`routing/spray_and_wait.py`) — nombre limite de copies
   diffusees puis attente de contact direct avec la destination.
+- `spray_wait_v2` (`routing/spray_wait_v2.py`) — `spray_wait` plus des liens
+  utiles seulement : un porteur dont toutes les copies attendent ne se
+  connecte qu'a ses destinations ; chaque idee est un parametre du
+  constructeur.
 - `prophet` (`routing/prophet.py`) — routage probabiliste par
   predictabilite de rencontre entre noeuds, avec vieillissement dans le
   temps.
