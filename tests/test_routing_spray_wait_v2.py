@@ -11,7 +11,7 @@ from festival_ble_sim.simulation import run_simulation
 from festival_ble_sim.spatial import SpatialGrid
 
 # Every idea switched off: must be spray_wait exactly.
-V1_KWARGS = {}
+V1_KWARGS = {"useful_links_only": False}
 
 
 def _v2(**kwargs):
@@ -61,3 +61,29 @@ def test_registry_passes_the_spray_initial_copies():
     assert isinstance(build_routing("spray_wait_v2", 1), SprayAndWaitV2Routing)
     assert build_routing("spray_wait_v2", 1)._initial_copies == 8
     assert build_routing("spray_wait_v2", 1, 16)._initial_copies == 16
+
+
+def test_useful_links_only_dials_only_destinations_once_every_copy_waits():
+    sender, near, dst = _node(1), _node(2, 1.0), _node(99, 20.0)
+    sender.store_message(_msg(copies_left=1))
+    algo = _v2(useful_links_only=True)
+    assert algo.select_links(sender, [near, dst], 6) == [dst]
+    assert algo.select_links(sender, [near], 6) == []
+    assert _v2().select_links(sender, [near], 6) == [near]
+
+
+def test_useful_links_only_keeps_the_base_order_while_spraying():
+    sender, near, far = _node(1), _node(2, 1.0), _node(3, 20.0)
+    sender.store_message(_msg(copies_left=1))
+    sender.store_message(_msg(msg_id=2, copies_left=4))
+    assert _v2(useful_links_only=True).select_links(sender, [far, near], 6) == [near, far]
+
+
+def test_useful_links_only_counts_a_fresh_source_message_as_spraying():
+    sender, near = _node(1), _node(2, 1.0)
+    sender.store_message(_msg())
+    assert _v2(useful_links_only=True).select_links(sender, [near], 6) == [near]
+
+
+def test_useful_links_only_with_an_empty_buffer_dials_nobody():
+    assert _v2(useful_links_only=True).select_links(_node(1), [_node(2, 1.0)], 6) == []
