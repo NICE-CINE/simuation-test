@@ -7,9 +7,10 @@ if TYPE_CHECKING:
 
 
 class SprayAndWaitV2Routing(SprayAndWaitRouting):
-    def __init__(self, initial_copies: int = 8, useful_links_only: bool = False) -> None:
+    def __init__(self, initial_copies: int = 8, useful_links_only: bool = False, delivery_acks: bool = False) -> None:
         super().__init__(initial_copies)
         self._useful_links_only = useful_links_only
+        self.uses_delivery_acks = delivery_acks
 
     def select_links(self, sender: "BaseNode", neighbors: List["BaseNode"], max_links: int) -> List["BaseNode"]:
         if self._useful_links_only and all(self._copies_left(m) <= 1 for m in sender.buffer.values()):

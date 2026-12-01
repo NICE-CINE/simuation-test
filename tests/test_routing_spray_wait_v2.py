@@ -11,7 +11,7 @@ from festival_ble_sim.simulation import run_simulation
 from festival_ble_sim.spatial import SpatialGrid
 
 # Every idea switched off: must be spray_wait exactly.
-V1_KWARGS = {"useful_links_only": False}
+V1_KWARGS = {"useful_links_only": False, "delivery_acks": False}
 
 
 def _v2(**kwargs):
@@ -87,3 +87,15 @@ def test_useful_links_only_counts_a_fresh_source_message_as_spraying():
 
 def test_useful_links_only_with_an_empty_buffer_dials_nobody():
     assert _v2(useful_links_only=True).select_links(_node(1), [_node(2, 1.0)], 6) == []
+
+
+def test_delivery_acks_purge_the_delivering_holders_copy():
+    for acks in (True, False):
+        sender, dst = _node(1), _node(99, 5.0)
+        sender.store_message(_msg(copies_left=1))
+        algo = _v2(delivery_acks=acks)
+        assert algo.uses_delivery_acks is acks
+        _contacts(algo, sender, _grid(sender, dst))
+        assert dst.has_message(1)
+        assert (1 in sender.buffer) is not acks
+        assert (1 in sender.acked) is acks
