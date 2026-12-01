@@ -157,3 +157,13 @@ def test_focus_bills_the_encounter_table_per_connection():
         peer.store_message(_msg(msg_id=msg_id, dst_id=dst_id))
     assert _v2(focus_min_gain_s=60.0).connection_table_bytes(node, peer) == 16
     assert _v2().connection_table_bytes(node, peer) == 0
+
+
+def test_candidate_defaults_enable_every_idea():
+    algo = SprayAndWaitV2Routing()
+    assert algo._useful_links_only and algo.uses_delivery_acks and algo._focus_min_gain == 60.0
+
+
+def test_v2_defaults_change_the_run():
+    v1 = run_simulation(_config(), routing_algorithm=SprayAndWaitRouting())
+    assert run_simulation(_config(), routing_algorithm=SprayAndWaitV2Routing()) != v1

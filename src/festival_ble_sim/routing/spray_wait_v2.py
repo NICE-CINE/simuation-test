@@ -13,9 +13,9 @@ class SprayAndWaitV2Routing(SprayAndWaitRouting):
     def __init__(
         self,
         initial_copies: int = 8,
-        useful_links_only: bool = False,
-        delivery_acks: bool = False,
-        focus_min_gain_s: Optional[float] = None,
+        useful_links_only: bool = True,
+        delivery_acks: bool = True,
+        focus_min_gain_s: Optional[float] = 60.0,
     ) -> None:
         super().__init__(initial_copies)
         self._useful_links_only = useful_links_only
