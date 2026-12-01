@@ -297,6 +297,17 @@ c. **Autre critère pour `gossip_a`, `tide` et `horizon`.** Avec le critère
    - **énergie algo à livraison égale** : `tide` H2 ;
    - **part ≤ 10 min** : `tide` H3.
 
+   **Tranché le 1er déc. 2026** : critère « latence OU énergie » pour ces
+   trois algos. Une idée est gardée si elle gagne plus de 2 points de part
+   livrée en ≤ 2 min, positif sur chaque graine de réglage, OU si elle
+   baisse l'énergie algo de plus de 10 %, en baisse sur chaque graine.
+   Garde-fous communs :
+   - livraison pas plus de 0,2 point sous la v1 en moyenne ;
+   - overhead et énergie algo ≤ ×1,20.
+
+   Validation : `tide` et `horizon` sur le scénario de validation ;
+   `gossip_a` sur le scénario de réglage avec la graine 42.
+
 d. **Pas de baseline de validation pour `gossip_a`.** Un run à l'adoption
    0,5 dépasse 10 h. Celui de la graine 1 n'avait pas fini après 7 h 36, à
    6 500 s simulées sur 8 100. La cause probable est la synchronisation des
