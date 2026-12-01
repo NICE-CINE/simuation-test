@@ -2,7 +2,7 @@
 
 > **Statut** : bilan de la mission `feat/algos-v2` (30 nov. - 1er déc. 2026).
 > Réglage, ablations et validation faits ; restent les points à trancher
-> du §6.
+> du §6. Démarche et tests : §11 et §12.
 >
 > **Vérification** : `final_check.py` recalcule chaque nombre de ce document
 > depuis les CSV et `.json` des archives listées au §2. Il est gardé hors du
@@ -380,3 +380,78 @@ mesurés font 38,6 h de runs, dont l'essentiel en parallèle sur 12 cœurs.
   - les merges de `feat/dasfv-v2` et `feat/spray_wait-v2`.
 - **`feat/dasfv-v2` et `feat/spray_wait-v2`** : branches de travail de
   chaque v2, déjà fusionnées dans `feat/algos-v2`.
+
+## 11. Démarche
+
+La mission s'est déroulée en six phases, enchaînées sans pause. Un
+orchestrateur a confié chaque tâche à un agent séparé et lancé lui-même
+toutes les simulations sur la VM : une seule à la fois, dans tmux, sous
+`systemd-run --scope -p MemoryMax=36G`.
+
+| Phase | Ce qui a été fait | Livrable |
+|---|---|---|
+| 0. Préparation | Branche `feat/algos-v2`. Reprise de `scripts/sweep_routing.py` (`9410e8f`). Mesure du rythme et du pic RAM de chaque algo sur la VM. Choix des scénarios de réglage et de validation (§2), perte de port activée par `--set`. | `5a67f3d` |
+| 1. Bilan et baseline v1 | Bilan des tests existants. Ajout des parts livrées en ≤ 2 et ≤ 10 min au rapport (`f3dafcc`). Correction du drapeau `dirty` des archives (`8659198`). Baselines v1 : réglage (graines 1 à 4) et validation (42, 1, 2, 3 ; sans `gossip_a`, plus de 10 h par run). | `docs/resultats/2026-11-30-resultats-tests.md`, `docs/resultats/2026-11-30-baseline-v1.md` |
+| 2. Conception | Pour chaque algo : un run de diagnostic de la v1 pour trouver où se perdent les messages, puis une spec de design (hypothèses H1, H2…, chacune chiffrée), puis un plan tâche par tâche. Chaque plan commence par une **porte** (Task 0) : continuer seulement si +1 point reste atteignable. | `docs/superpowers/specs/2026-11-30-*-v2-design.md`, `docs/superpowers/plans/2026-11-30-*-v2.md` |
+| 3. Relecture | Un relecteur indépendant par plan, au plus deux tours, avec un verdict `APPROUVÉ` ou `À CORRIGER` (voir §12). | plans corrigés en place |
+| 4. Implémentation et ablation | Pour `dasfv` et `spray_wait`, les deux seuls à passer la porte : sous-classe v2 dans un worktree séparé, une idée = un paramètre du constructeur. Puis un sweep d'ablation de 9 variantes × 4 graines (tout activé, chaque idée seule, chaque idée retirée). Les idées qui échouent au critère sont retirées du code. | `feat/dasfv-v2`, `feat/spray_wait-v2`, fusionnées |
+| 5. Validation et bilan | Chaque v2 retenue est relancée sur le scénario de validation (adoption 0,5, graines 42, 1, 2, 3, dont 42 jamais vue au réglage). Un vérificateur indépendant contrôle le tout, puis ce bilan est rédigé. | ce document |
+
+Les trois algos arrêtés à la porte (`gossip_a`, `tide`, `horizon`) ont
+leur diagnostic, leur spec et leur plan. Leurs hypothèses sont prêtes si le
+critère change (§6).
+
+## 12. Tests et vérifications
+
+**Tests unitaires** (219 lignes de tests ajoutées sur la branche) :
+
+- `tests/test_routing_dasfv_v2.py` (5 tests) :
+  - toutes les règles coupées redonnent `dasfv` ;
+  - le registre construit `dasfv_v2` ;
+  - le porteur qui entend la destination garde sa copie ;
+  - la garde cesse quand la destination n'est plus à portée ;
+  - plancher de 4 copies dans la foule.
+- `tests/test_routing_spray_wait_v2.py` (8 tests) :
+  - `useful_links_only=False` redonne la v1 au rapport près ;
+  - les défauts activent les idées retenues et changent le run ;
+  - le registre transmet `--spray-initial-copies` ;
+  - une fois toutes les copies en attente, seules les destinations sont appelées ;
+  - l'ordre de base est gardé pendant le spray ;
+  - un message tout juste créé compte comme en spray ;
+  - un buffer vide n'appelle personne.
+- `tests/test_archive.py` : les fichiers non suivis sous `archives/` ne
+  marquent plus le run `dirty`.
+- `tests/test_metrics.py` : parts livrées en ≤ 2 et ≤ 10 min.
+- `tests/test_sweep_routing.py` : le script de sweep (variantes, archive).
+
+Pendant la phase 4, chaque idée a eu son test avant d'être activée. Le
+relecteur de code a vérifié que chaque test échoue bien quand on retire la
+règle qu'il couvre. Le test de réinjection de `dasfv_v2`, par exemple,
+passait aussi sans la règle et a été corrigé au tour 2. Les tests des idées
+rejetées (H3 de `dasfv`, H2 et H3 de `spray_wait`) ont été retirés avec
+leur code.
+
+**Suite complète** : `pytest` (610 tests verts) et `ruff check .` (propre)
+passent à chaque commit et sur la tête de branche.
+
+**Non-régression v1** :
+
+- `git diff 89df970 HEAD` est vide sur les fichiers des algos v1 et du
+  moteur.
+- La variante v1 de chaque sweep redonne la baseline v1 au dernier chiffre,
+  graine par graine.
+
+**Relectures** :
+
+- Plans `dasfv` et `spray_wait` : `À CORRIGER` au tour 1 (12 et 9 points :
+  méthode d'ablation, chiffres, RAM), puis `APPROUVÉ` au tour 2.
+- Plans `gossip_a`, `tide` et `horizon` : la porte et l'arrêt ont été jugés
+  justes dès le tour 1. Il ne restait que des retouches de texte, faites en
+  place.
+
+**Vérification finale** : un vérificateur indépendant a recalculé, depuis
+les CSV et `.json` des archives, chaque chiffre de ce bilan, des fiches et
+des specs. Il a aussi relu les décisions et relancé les tests. Il a trouvé
+deux écarts mineurs dans la doc (47,3 % au lieu de 47,2 %, une section de
+résultats manquante), corrigés en `f804e62`. Toutes les archives de la
+mission sont `dirty: False`.
