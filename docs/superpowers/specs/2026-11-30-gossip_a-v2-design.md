@@ -27,8 +27,8 @@ donc hors d'atteinte par construction. Le diagnostic va dans le même sens
 sans le démontrer (§3.3). Tous les messages perdus ont une destination
 partie avant l'expiration, mais rien ne dit qu'elle était injoignable avant
 son départ. La part rattrapable par le routage est bornée par le plafond de
-0,42 point. Elle est probablement proche de 0, vu les centaines de copies
-par message. Les critères
+0,42 point. Elle est probablement proche de 0 : la moitié au moins des
+messages perdus avaient plus de 600 copies. Les critères
 restent ceux de l'utilisateur (§1) : il a été informé et peut en changer.
 Les hypothèses du §5 sont gardées pour référence, avec ce qu'elles
 pourraient gagner sur d'autres métriques.
@@ -136,7 +136,7 @@ graine, 0,36 / 0,56 / 0,46 / 0,29 (`docs/resultats/2026-11-30-baseline-v1.md`
    partie avant l'expiration et dont toutes les copies ont aussi disparu est
    donc compté là. Les pertes par éviction sont seulement bornées par le
    plafond de 0,42 point.
-6. **Pertes que le routage ne peut pas rattraper.** Avec `--churn`
+6. **Destinations parties du site.** Avec `--churn`
    (arrivée uniforme sur 30 min, séjour uniforme de 30 min à 3 h), 30 % des
    téléphones partent avant la fin des 5 400 s (3 600 s mesurées + 1 800 s
    de cooldown ; `(3 600 − 900) / 9 000`). Tous les messages perdus ont
@@ -405,7 +405,8 @@ algo, temps de calcul.
 - **Diagnostic** : tous les messages perdus ont une destination partie
   avant l'expiration. Le diagnostic ne dit pas si elle était joignable avant
   son départ. La part rattrapable est bornée par le plafond de 0,42 point,
-  et probablement proche de 0 vu les plus de 600 copies par message (§3.3).
+  et probablement proche de 0 : la moitié au moins des messages perdus
+  avaient plus de 600 copies (§3.3).
 - **Décision de l'orchestrateur, critères de l'utilisateur inchangés** :
   arrêt avant le code. Aucun fichier `gossip_a_v2`, aucune entrée de
   registre, aucun sweep de phase A ni d'ablation. `gossip_a` reste tel
