@@ -38,7 +38,7 @@
 - **Validation** (graines 42 1 2 3) : le même avec `--adoption 0.5` (2 000 téléphones).
 - La perte de port est activée par ce `--set`, sans changer les défauts du code.
 - **Baseline v1 de réglage** (`archives/2026-11-30_12-08-26_comparaison_small.csv`, code `f3dafcc`, `docs/resultats/2026-11-30-baseline-v1.md`) : livraison 91,4 ± 1,1 % (g1 91,66 ; g2 90,67 ; g3 92,26 ; g4 90,98), ≤ 2 min 21,6 ± 1,3 %, ≤ 10 min 67,1 ± 2,2 %, overhead 10,10 ± 0,11, énergie algo 43,21 ± 0,87 mAh/tél. Garde-fous v2 : overhead ≤ 12,1, énergie algo ≤ 51,9.
-- **Validation v1** : graine 1 à 90,7 %, 1 h 06 par run, pic RSS < 0,3 Go ; la baseline v1 de validation (graines 42 1 2 3) tourne déjà sur la VM.
+- **Baseline v1 de validation** (finie et commitée : `archives/2026-11-30_17-59-16_comparaison_small.csv`) : `spray_wait` 90,31 ± 1,30 % (g42 90,85 ; g1 90,69 ; g2 89,09 ; g3 90,60), overhead 9,95, énergie algo 44,33 mAh/tél. ; 1 h 06 par run, pic RSS < 0,3 Go. Garde-fous de validation : overhead ≤ 11,94, énergie algo ≤ 53,2.
 
 ### Calcul VM
 
@@ -55,8 +55,10 @@ Pic RSS v1 : ≤ 0,6 Go au réglage, < 0,3 Go en validation. H3 ajoute une table
 
 1. **Équivalence v1** : `V1_KWARGS` grandit à chaque tâche ; le test `test_all_ideas_off_is_v1` doit rester vert jusqu'au bout.
 2. **H3 déplace la copie dans `on_forward`** (jamais dans `decide`) : une copie perdue en route ne doit pas disparaître du porteur.
-3. **Overhead** : H3 ajoute des transmissions (marge ~2 par livraison) ; la variante à 300 s encadre le garde-fou.
-4. **Registre** : quatre autres agents ajoutent leur v2 à `_FACTORIES` en même temps ; ajouter la ligne juste après `"spray_wait"` pour un conflit trivial.
+3. **Overhead de H3** : marge ~2 transmissions par livraison ; sur le petit run des tests, H3 seule fait +64 % d'overhead et toutes les idées +17 % : la variante à 300 s le borne.
+4. **H3 sous H1** : avec H1, les seuls liens entre un porteur en attente et un non-destinataire sont ceux d'un porteur en spray (1,2 % des liens ouverts dans le diagnostic), donc le gain par retrait de H3 dans « toutes » est presque nul par construction ; la décision recalcule les gains après chaque rejet (Task 7).
+5. **Déterminisme** : la ligne v1 du sweep doit redonner la baseline v1 graine par graine (Task 7, step 2).
+6. **Registre** : quatre autres agents ajoutent leur v2 à `_FACTORIES` en même temps ; ajouter la ligne juste après `"spray_wait"` pour un conflit trivial.
 
 ---
 
@@ -222,7 +224,18 @@ def test_useful_links_only_keeps_the_base_order_while_spraying():
     sender.store_message(_msg(copies_left=1))
     sender.store_message(_msg(msg_id=2, copies_left=4))
     assert _v2(useful_links_only=True).select_links(sender, [far, near], 6) == [near, far]
+
+
+def test_useful_links_only_counts_a_fresh_source_message_as_spraying():
+    sender, near = _node(1), _node(2, 1.0)
+    sender.store_message(_msg())
+    assert _v2(useful_links_only=True).select_links(sender, [near], 6) == [near]
+
+
+def test_useful_links_only_with_an_empty_buffer_dials_nobody():
+    assert _v2(useful_links_only=True).select_links(_node(1), [_node(2, 1.0)], 6) == []
 ```
+(Un message sans `copies_left` porte `initial_copies` = 8 jetons : la source est en spray.)
 
 - [ ] **Step 2: Vérifier l'échec**
 
@@ -352,6 +365,18 @@ def test_focus_forwards_the_last_copy_to_a_contact_that_met_the_destination_late
 
     contact.store_message(_msg(copies_left=1))
     assert algo.decide(msg, holder, contact, 101.0) is RoutingDecision.IGNORE
+
+
+def test_focus_forward_without_on_forward_keeps_the_holders_copy():
+    holder, contact, dst = _node(1), _node(2, 5.0), _node(99, 40.0)
+    msg = _msg(copies_left=1)
+    holder.store_message(msg)
+    algo = _v2(focus_min_gain_s=60.0)
+    algo.on_tick(100.0, {2: [dst], 99: [contact]})
+    # FORWARD is only an intention: a copy the engine drops gets no on_forward.
+    assert algo.decide(msg, holder, contact, 101.0) is RoutingDecision.FORWARD
+    assert holder.buffer[1] is msg and msg.routing_state["copies_left"] == 1
+    assert not contact.has_message(1)
 
 
 def test_focus_moves_the_copy_only_once_it_arrived():
@@ -513,6 +538,8 @@ Remettre à l'orchestrateur le hash du commit et les commandes de la Task 6, **p
 
 ### Task 6: Sonde RAM et sweep d'ablation
 
+À lancer **seulement quand aucun autre lancement lourd ne tourne sur la VM**.
+
 - [ ] **Step 1: Sonde RSS (un run, toutes idées actives, ~30 min)**
 
 Sur la VM, dans le dépôt au commit de la Task 5, arbre propre, venv actif :
@@ -565,6 +592,21 @@ from collections import defaultdict
 
 OFF = "useful_links_only=False;delivery_acks=False;focus_min_gain_s=None"
 ALL = "defaults"
+F300 = "focus_min_gain_s=300.0"
+NAMES = ("H1", "H2", "H3")
+# The 8 rows of the full H1 x H2 x H3(60 s) factorial in the sweep.
+COMBO = {
+    (0, 0, 0): OFF,
+    (1, 0, 0): "useful_links_only=True;delivery_acks=False;focus_min_gain_s=None",
+    (0, 1, 0): "useful_links_only=False;delivery_acks=True;focus_min_gain_s=None",
+    (0, 0, 1): "useful_links_only=False;delivery_acks=False;focus_min_gain_s=60.0",
+    (0, 1, 1): "useful_links_only=False",
+    (1, 0, 1): "delivery_acks=False",
+    (1, 1, 0): "focus_min_gain_s=None",
+    (1, 1, 1): ALL,
+}
+EXPECTED_V1 = {1: 0.91658, 2: 0.90665, 3: 0.92259, 4: 0.90983}
+
 rows = defaultdict(dict)
 with open(sys.argv[1]) as f:
     for r in csv.DictReader(f):
@@ -576,49 +618,94 @@ def mean(v, k):
     return statistics.mean(float(rows[v][s][k]) for s in seeds)
 
 
-def contrast(label, a, b):
-    d = [100 * (float(rows[a][s]["delivery_ratio"]) - float(rows[b][s]["delivery_ratio"])) for s in seeds]
-    ok = statistics.mean(d) > 1.0 and all(x > 0 for x in d)
-    print(f"{label:30s} {statistics.mean(d):+6.2f} pts  {' '.join('%+.2f' % x for x in d)}  {'PASS' if ok else 'fail'}")
+def deltas(a, b):
+    return [100 * (float(rows[a][s]["delivery_ratio"]) - float(rows[b][s]["delivery_ratio"])) for s in seeds]
 
 
-print("variante | livraison | <=2 min | <=10 min | latence s | overhead/v1 | E algo/v1 | min/run")
+def passes(d):
+    return statistics.mean(d) > 1.0 and all(x > 0 for x in d)
+
+
+def show(label, d):
+    print(f"{label:34s} {statistics.mean(d):+6.2f} pts  {' '.join('%+.2f' % x for x in d)}  {'PASS' if passes(d) else 'fail'}")
+
+
+def guard(v):
+    ovh = mean(v, "overhead") / mean(OFF, "overhead")
+    energy = mean(v, "avg_algo_energy_consumed_mah") / mean(OFF, "avg_algo_energy_consumed_mah")
+    return ovh, energy, ovh <= 1.20 and energy <= 1.20
+
+
+print("Controle de determinisme (ligne v1 contre la baseline v1) :")
+with open(sys.argv[2]) as f:
+    base = {int(r["seed"]): r for r in csv.DictReader(f) if r["algorithm"] == "spray_wait"}
+same = True
+for s in seeds:
+    for k in ("delivery_ratio", "overhead", "avg_algo_energy_consumed_mah"):
+        if float(rows[OFF][s][k]) != float(base[s][k]):
+            same = False
+            print(f"  graine {s} : {k} {rows[OFF][s][k]} != {base[s][k]}")
+    print(f"  graine {s} : livraison {float(rows[OFF][s]['delivery_ratio']):.5f} (attendu {EXPECTED_V1[s]})")
+if not same:
+    sys.exit("ARRET : la ligne v1 ne redonne pas la baseline, ne rien decider")
+
+print("\nvariante | livraison | <=2 min | <=10 min | latence s | overhead/v1 | E algo/v1 | min/run")
 for v in rows:
     print(f"{v} | {mean(v, 'delivery_ratio'):.4f} | {mean(v, 'delivered_within_120s_ratio'):.3f} | "
           f"{mean(v, 'delivered_within_600s_ratio'):.3f} | {mean(v, 'avg_latency_s'):.0f} | "
-          f"{mean(v, 'overhead') / mean(OFF, 'overhead'):.2f} | "
-          f"{mean(v, 'avg_algo_energy_consumed_mah') / mean(OFF, 'avg_algo_energy_consumed_mah'):.2f} | "
-          f"{mean(v, 'wall_s') / 60:.0f}")
-print("\nPar retrait (décision) :")
-contrast("H1 useful_links_only", ALL, "useful_links_only=False")
-contrast("H2 delivery_acks", ALL, "delivery_acks=False")
-contrast("H3 focus 60 s", ALL, "focus_min_gain_s=None")
-contrast("H3 focus 300 s", "focus_min_gain_s=300.0", "focus_min_gain_s=None")
-contrast("H3 300 s contre 60 s", "focus_min_gain_s=300.0", ALL)
+          f"{guard(v)[0]:.2f} | {guard(v)[1]:.2f} | {mean(v, 'wall_s') / 60:.0f}")
+
 print("\nSeules contre v1 (diagnostic) :")
-for label, v in (
-    ("H1 seule", "useful_links_only=True;delivery_acks=False;focus_min_gain_s=None"),
-    ("H2 seule", "useful_links_only=False;delivery_acks=True;focus_min_gain_s=None"),
-    ("H3 seule", "useful_links_only=False;delivery_acks=False;focus_min_gain_s=60.0"),
-    ("H1+H2", "focus_min_gain_s=None"),
-    ("toutes", ALL),
-):
-    contrast(label, v, OFF)
+for i, name in enumerate(NAMES):
+    show(f"{name} seule", deltas(COMBO[tuple(int(j == i) for j in range(3))], OFF))
+
+print("\nValeur de H3 dans la combinaison complete :")
+show("H3 60 s par retrait", deltas(ALL, COMBO[(1, 1, 0)]))
+show("H3 300 s par retrait", deltas(F300, COMBO[(1, 1, 0)]))
+show("H3 300 s contre 60 s", deltas(F300, ALL))
+
+print("\nRetraits iteres (H3 a 60 s) :")
+kept = [0, 1, 2]
+while kept:
+    combo = tuple(int(i in kept) for i in range(3))
+    failing = []
+    for i in kept:
+        d = deltas(COMBO[combo], COMBO[tuple(0 if j == i else combo[j] for j in range(3))])
+        show(f"{NAMES[i]} dans {'+'.join(NAMES[j] for j in kept)}", d)
+        if not passes(d):
+            failing.append((statistics.mean(d), i))
+    if not failing:
+        break
+    weakest = min(failing)[1]
+    kept.remove(weakest)
+    print(f"  -> {NAMES[weakest]} rejetee, recalcul dans la combinaison restante")
+print(f"\nIdees gardees (H3 a 60 s) : {[NAMES[i] for i in kept] or 'aucune'}")
+if kept:
+    final = COMBO[tuple(int(i in kept) for i in range(3))]
+    show("combinaison finale contre v1", deltas(final, OFF))
+    print("garde-fous (overhead/v1, E algo/v1, ok) :", guard(final))
 ```
 
-- [ ] **Step 2: Lancer (lecture d'un CSV, autorisée sur le Mac)**
+- [ ] **Step 2: Lancer et contrôler le déterminisme (lecture de CSV, autorisée sur le Mac)**
 
-Run : `python $SCRATCH/decide_spray_wait_v2.py archives/<stamp>_sweep_spray_wait_v2.csv` (le CSV du sweep, pas celui de la sonde).
+Run : `python $SCRATCH/decide_spray_wait_v2.py archives/<stamp>_sweep_spray_wait_v2.csv archives/2026-11-30_12-08-26_comparaison_small.csv` (le CSV du sweep, pas celui de la sonde).
+
+**Contrôle de déterminisme** : la variante `useful_links_only=False;delivery_acks=False;focus_min_gain_s=None` doit redonner, graine par graine 1 à 4, les lignes `spray_wait` de la baseline (`delivery_ratio`, `overhead`, `avg_algo_energy_consumed_mah` identiques ; livraison attendue 0,91658 / 0,90665 / 0,92259 / 0,90983). Sinon le script s'arrête : **ne rien décider**, rapporter l'écart à l'orchestrateur (moteur ou configuration qui a dérivé).
 
 - [ ] **Step 3: Appliquer la règle (fixe)**
 
-- **H1**, **H2** : retenue si sa ligne « par retrait » est `PASS`.
-- **H3** : retenue si « focus 60 s » ou « focus 300 s » est `PASS`. Valeur : 300 s si « 300 s contre 60 s » est `PASS`, ou si les deux passent et que la ligne `defaults` dépasse 1,20 en overhead alors que `focus_min_gain_s=300.0` ne le dépasse pas ; sinon 60 s.
-- **Garde-fous** sur la combinaison retenue contre v1 : overhead/v1 ≤ 1,20 et E algo/v1 ≤ 1,20. Si la combinaison est une ligne du sweep (`defaults`, une ligne « sauf X », une idée seule, `focus_min_gain_s=300.0`), lire ses rapports ; sinon, ils viennent de la confirmation (Task 9). Si un garde-fou est dépassé, retirer l'idée retenue dont la ligne « sauf X » abaisse le plus la métrique fautive, puis confirmer.
-- **Aucune idée retenue** : supprimer `spray_wait_v2` (module, ligne du registre, tests), committer l'archive seule (`chore(archives): spray_wait_v2 ablation, no idea kept`) et rapporter les chiffres. Fin du plan.
-- **Idée rejetée qui baisse l'énergie algo de plus de 20 %** (H1 ou H2, attendu) : la retirer quand même, mais le signaler à l'utilisateur dans le rapport (le critère est la livraison seule, il ne change pas).
+1. **Retraits itérés** (ce qu'imprime le script) : partir de « toutes » (H1+H2+H3 à 60 s) ; calculer le gain par retrait de chaque idée gardée dans la combinaison courante ; s'il y a des `fail`, rejeter la plus faible, puis recalculer le gain des idées restantes **dans la combinaison restante**, à partir des 8 lignes factorielles déjà dans le sweep, jusqu'à stabilité. Exemples : H1 rejetée → H2 = `useful_links_only=False` − « H3 seule », H3 = `useful_links_only=False` − « H2 seule » ; H2 rejetée → H1 = `delivery_acks=False` − « H3 seule », H3 = `delivery_acks=False` − « H1 seule ». **Sous H1, le gain par retrait de H3 est presque nul par construction** (seuls les porteurs en spray, 1,2 % des liens ouverts, relient encore un porteur en attente à un non-destinataire) : un rejet de H3 dans « toutes » n'est pas un verdict sur H3 sans H1, d'où le recalcul.
+2. **Valeur de H3** :
+   - si H3 reste avec H1 et H2 (seul contexte où la ligne à 300 s existe) : une seule des lignes « H3 60 s par retrait » / « H3 300 s par retrait » en `PASS` → cette valeur ; les deux → 60 s, sauf si « H3 300 s contre 60 s » est `PASS`, ou si l'overhead de `defaults` dépasse ×1,20 alors que celui de `focus_min_gain_s=300.0` ne le dépasse pas ;
+   - si H3 a été rejetée à 60 s alors que « H3 300 s par retrait » est `PASS` : H3 à 300 s revient comme candidate dans la combinaison finale, qui n'est alors plus une ligne du sweep (confirmation obligatoire, Task 9) ;
+   - sinon, 60 s.
+3. **Combinaison finale contre v1** : gain moyen > 1 point **et** > 0 sur chaque graine, **et** garde-fous (overhead/v1 ≤ 1,20, E algo/v1 ≤ 1,20). Si elle est une ligne du sweep (une des 8 combinaisons, ou `focus_min_gain_s=300.0` pour les trois avec H3 à 300 s), lire cette ligne ; sinon, la Task 9 le mesure.
+   - Échec sur un garde-fou : retirer l'idée dont le retrait abaisse le plus la métrique fautive, puis revérifier.
+   - Échec sur la livraison : retirer l'idée gardée au plus faible gain par retrait, puis revérifier sur la ligne correspondante.
+4. **Aucune idée retenue** : supprimer `spray_wait_v2` (module, ligne du registre, tests), committer l'archive seule (`chore(archives): spray_wait_v2 ablation, no idea kept`) et rapporter les chiffres. Fin du plan.
+5. **Idée rejetée qui baisse l'énergie algo de plus de 20 %** (H1 ou H2, attendu) : la retirer quand même, mais le signaler à l'utilisateur dans le rapport (le critère est la livraison seule, il ne change pas).
 
-Noter pour le rapport : livraison, parts ≤ 2 min et ≤ 10 min, latence, overhead et énergie algo de `defaults`, de v1 et de la combinaison retenue, à côté de la baseline v1 (91,4 % ; 21,6 % ; 67,1 % ; 433 s ; 10,10 ; 43,21 mAh).
+Noter pour le rapport : livraison, parts ≤ 2 min et ≤ 10 min, latence, overhead et énergie algo de `defaults`, de v1 et de la combinaison retenue, à côté de la baseline v1 (91,4 % ; 21,6 % ; 67,1 % ; 433 s ; 10,10 ; 43,21 mAh), et toutes les lignes « par retrait » imprimées.
 
 ---
 
@@ -659,9 +746,11 @@ Dans le corps : pour chaque idée, la ligne « par retrait » du script de déci
 
 ### Task 9: Confirmation (orchestrateur, seulement si la combinaison retenue n'est pas une ligne du sweep)
 
+Cas concernés : H3 à 300 s gardée sans H1 ou sans H2, ou seule. À lancer **seulement quand aucun autre lancement lourd ne tourne sur la VM**.
+
 - [ ] **Step 1: Lancer (8 runs, un tour, ~30 min)**
 
-Seul cas possible : H3 retenue à 300 s avec une seule des deux autres (toute autre combinaison est une ligne du sweep). La variante v1 ne nomme que les paramètres **restants** (un paramètre retiré ferait échouer `--variant` dès le départ). Exemple, H1 et H3 à 300 s restent :
+Après la Task 8, le code ne porte plus que les idées retenues, avec leurs défauts : `--variant ''` est la combinaison retenue, et la variante v1 ne nomme que les paramètres **restants** (un paramètre retiré ferait échouer `--variant` dès le départ). Exemple, H1 et H3 à 300 s restent :
 ```bash
 tmux new -d -s sw2c "python scripts/sweep_routing.py --algorithm spray_wait_v2 --seeds 1 2 3 4 --workers 8 \
   --size small --duration 3600 --adoption 0.25 --reply-probability 0.5 --followup-probability 0.3 \
@@ -669,10 +758,15 @@ tmux new -d -s sw2c "python scripts/sweep_routing.py --algorithm spray_wait_v2 -
   --set 'ble.carry_loss_bins=((0.5,0.0),(0.35,5.0),(0.15,10.0))' \
   --variant '' --variant 'useful_links_only=False;focus_min_gain_s=None' 2>&1 | tee sweep_spray_wait_v2_confirm.log"
 ```
+Si seule H3 à 300 s est retenue, la ligne « H3 à 300 s seule » est `--variant ''`, contre `--variant 'focus_min_gain_s=None'`. Dans tous les cas, la ligne v1 doit encore redonner la baseline graine par graine (même contrôle qu'à la Task 7, step 2).
 
 - [ ] **Step 2: Décider**
 
-`defaults` contre la variante v1 : gain moyen > 1 point, positif sur chaque graine, garde-fous ≤ 1,20. Échec : revenir à la Task 7, step 3 (dernier point des garde-fous). Commit de l'archive : `chore(archives): spray_wait_v2 confirmation run`.
+`defaults` contre la variante v1 : gain moyen > 1 point **et** > 0 sur chaque graine, **et** garde-fous ≤ 1,20.
+- **Échec sur la livraison** : revenir à la meilleure combinaison qui est une ligne du sweep et passe la Task 7, step 3, point 3 (la même avec H3 à 60 s si elle y passait, sinon la même sans H3) ; refaire la Task 8 pour cette combinaison ; si aucune ne passe, chemin « aucune idée retenue » (Task 7, step 3, point 4).
+- **Échec sur un garde-fou** : retirer l'idée dont le retrait abaisse le plus la métrique fautive (en pratique H3 à 300 s pour l'overhead), refaire la Task 8, et confirmer à nouveau si la nouvelle combinaison n'est toujours pas une ligne du sweep.
+
+Commit de l'archive : `chore(archives): spray_wait_v2 confirmation run`.
 
 ---
 
@@ -709,7 +803,7 @@ git commit -m "docs(spray_wait_v2): algorithm page, spec, README and CLAUDE.md e
 
 ### Task 11: Validation finale (orchestrateur, VM)
 
-La baseline v1 de validation (`spray_wait`, graines 42 1 2 3, `--adoption 0.5`) tourne déjà sur la VM : seuls les 4 runs de la v2 sont à lancer, avec la même commande.
+La baseline v1 de validation est finie et commitée (`archives/2026-11-30_17-59-16_comparaison_small.csv` : `spray_wait` 90,31 ± 1,30 % ; g42 90,85, g1 90,69, g2 89,09, g3 90,60 ; overhead 9,95 ; énergie algo 44,33 mAh/tél.) : seuls les 4 runs de `spray_wait_v2` sont à lancer, avec la même commande. À lancer **seulement quand aucun autre lancement lourd ne tourne sur la VM**.
 
 - [ ] **Step 1: Sonde RSS à 2 000 téléphones (si H3 est retenue)**
 
@@ -726,6 +820,6 @@ tmux new -d -s sw2v "python scripts/compare_algorithms.py --algorithms spray_wai
 ```
 (Si l'orchestrateur lance la validation des cinq v2 ensemble, ajouter `spray_wait_v2` à cette liste suffit.)
 
-- [ ] **Step 3: Décider et archiver**
+- [ ] **Step 3: Rapporter et archiver**
 
-Comparer, graine par graine, à la ligne `spray_wait` de la baseline v1 de validation (même code moteur, même commande ; v1 graine 1 : 90,7 %). Attendu : `spray_wait_v2` livre plus que `spray_wait` sur la graine 42 **et** en moyenne sur les 4 graines, overhead et énergie algo ≤ +20 %. Rapporter aussi les parts ≤ 2 min et ≤ 10 min. Commit : `chore(archives): spray_wait_v2 validation (seeds 42 1 2 3, adoption 0.5)`. En cas d'échec : ne pas committer de conclusion, rapporter les chiffres à l'utilisateur et s'arrêter.
+Critère commun à la mission : moyenne ± IC95 de `spray_wait_v2` et écart apparié avec `spray_wait`, graine par graine (graine 42 mise en avant), pour la livraison, les parts ≤ 2 min et ≤ 10 min, l'overhead et l'énergie algo. Garde-fous de validation : overhead ≤ 11,94, énergie algo ≤ 53,2 mAh/tél. La décision a été prise au réglage : si l'écart moyen de livraison est négatif, le résultat est rapporté « non confirmé en validation », **sans retoucher le code**. Commit dans tous les cas : `chore(archives): spray_wait_v2 validation (seeds 42 1 2 3, adoption 0.5)`, avec la conclusion (confirmé ou non) dans le corps.

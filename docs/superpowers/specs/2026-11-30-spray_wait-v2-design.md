@@ -26,8 +26,11 @@ constructeur dont la valeur « désactivée » redonne exactement la v1.
   processus en parallèle ; 28 min seul pour le run de diagnostic), pic RSS
   ≤ 0,6 Go.
 - **Validation** (graines 42 1 2 3) : le même avec `--adoption 0.5` (2 000
-  téléphones). Mesure sur la graine 1 : `spray_wait` v1 livre 90,7 %, 1 h 06
-  par run, pic RSS < 0,3 Go. La graine 42 ne sert jamais au réglage.
+  téléphones). Baseline v1 de validation
+  (`archives/2026-11-30_17-59-16_comparaison_small.csv`) : `spray_wait`
+  90,31 ± 1,30 % (g42 90,85 ; g1 90,69 ; g2 89,09 ; g3 90,60), overhead 9,95,
+  énergie algo 44,33 mAh/tél. ; 1 h 06 par run, pic RSS < 0,3 Go. La
+  graine 42 ne sert jamais au réglage.
 - **Perte de port** : activée par `--set ble.carry_loss_bins=...` (50 % en
   main, 35 % en poche à 5 dB, 15 % en sac à 10 dB), **sans changer les
   défauts du code** (`BleConfig.carry_loss_bins` reste une seule classe à
@@ -104,31 +107,43 @@ distribué, ce n'est pas lui qui manque.
   destination (23 302), 1,2 % par un porteur en spray (4 228). Les liens en
   attente seule ne transportent rien : `decide` renvoie `IGNORE`.
 - 348 013 appels de `select_links` où une destination du porteur était à
-  portée **sans être candidate** : plus de place libre chez l'un des deux
-  (6 liens au plus), ou rappel différé de 300 s.
-- 23 302 liens vers une destination pour 3 070 livraisons (spontanés et
-  réponses) : au moins 87 % de ces liens ne livrent rien, la plupart parce
-  que le message est déjà livré et que la copie, sans ack, rappelle la
-  destination.
+  portée **sans être candidate**. Ce compte mélange trois cas : plus de
+  place libre chez l'un des deux (6 liens au plus), rappel différé de 300 s,
+  et destination **déjà connectée** au porteur (`taken` l'exclut des
+  candidats alors que le lien existe). Il borne donc le blocage par le haut.
+- 23 302 liens vers une destination. Ils sont comptés sur tout le run,
+  cooldown compris, y compris pour les messages créés pendant le cooldown,
+  alors que les 3 070 livraisons (spontanés et réponses) ne couvrent que
+  les messages mesurés : le rapport (≥ 87 % de liens qui ne livrent rien)
+  est surestimé. Il reste qu'une copie sans ack rappelle une destination
+  qui a déjà le message.
 - Énergie des connexions : 43 353 des 43 443 mAh d'énergie algo (99,8 %).
 
-**Après livraison :** 2 366 des 30 661 transmissions (7,7 %, 0,77 par
-message livré) pulvérisent un message déjà livré, et les copies restent
-42,3 millions de copies-secondes en buffer après la livraison, de l'ordre
-de 90 % du temps de vie maximal de toutes les copies (3 272 messages × 8 ×
-1 800 s = 47,1 millions).
+**Après livraison :** 2 366 des 30 661 transmissions (7,7 %, même
+population : tout le run) pulvérisent un message déjà livré, et les copies
+restent 42,3 millions de copies-secondes en buffer après leur livraison.
+Ces deux compteurs couvrent tout le run, cooldown compris, y compris les
+messages créés pendant le cooldown (30 661 transmissions dépassent les
+3 272 × 7 = 22 904 possibles pour les seuls messages mesurés). Rapportés aux
+seuls messages mesurés (« 0,77 transmission par livraison », « ~90 % du
+temps de vie maximal de 47,1 millions de copies-secondes »), ils sont
+**surestimés** ; la part exacte n'est pas mesurée. L'ordre de grandeur
+reste : une copie livrée passe une grande part de sa vie en buffer.
 
 ### 2.4 Lecture
 
-1. **La perte dominante est la rencontre ratée faute de place de connexion
-   (5,3 points sur 8,3).** Un porteur en attente remplit ses 6 places avec
-   des liens inutiles (92 % des ouvertures), qui prennent aussi des places
-   chez ses voisins, dont les destinations. Quand le bon porteur passe 161 s
-   à portée de la destination, l'un des deux n'a pas de place libre.
+1. **La perte dominante est la rencontre ratée (5,3 points sur 8,3)** : un
+   porteur et la destination restent en moyenne 161 s à portée sans
+   livraison. L'explication la plus probable est le manque de place de
+   connexion : un porteur en attente remplit ses 6 places avec des liens
+   inutiles (92 % des ouvertures), qui prennent aussi des places chez ses
+   voisins, dont les destinations. Mais le diagnostic ne prouve pas que la
+   paire avait un lien prêt pendant ces 161 s : « à portée » est la portée
+   moyenne, et le fading à mémoire ou la perte de port peuvent masquer le
+   lien. Une part de ces 5,3 points n'est donc pas accessible à H1.
 2. **Les copies livrées aggravent le point 1** : sans ack, elles restent
-   ~90 % du temps en buffer, continuent à ouvrir des liens et rappellent la
-   destination qui a déjà le message (≥ 87 % des liens vers une destination
-   ne livrent rien).
+   longtemps en buffer, continuent à ouvrir des liens et rappellent la
+   destination qui a déjà le message (chiffres surestimés, voir plus haut).
 3. **L'attente aveugle ne coûte que 1,0 à 1,8 point** (destination présente
    jamais croisée, ou croisée trop brièvement) ; 1,25 point est
    irréductible (destination partie).
@@ -169,9 +184,12 @@ dans le code.
   lien ouvert ce tick.
 - **Effet attendu** : 92 % des ouvertures disparaissent ; les places de
   connexion se libèrent chez les porteurs comme chez les destinations, donc
-  une partie des 102 rencontres ratées (5,32 points) aboutit. Livraison
-  +2 à +4 points, latence et part ≤ 2 min en hausse ; énergie algo divisée
-  par 2 ou plus (99,8 % viennent des connexions).
+  une partie des 102 rencontres ratées (5,32 points) aboutit : celles
+  bloquées par les places, pas celles dont le lien était masqué (fading,
+  perte de port), que le diagnostic ne sépare pas. Livraison +1 à +4
+  points (fourchette large pour cette raison), latence et part ≤ 2 min en
+  hausse ; énergie algo divisée par 2 ou plus (99,8 % viennent des
+  connexions).
 - **Coût radio/énergie** : négatif. Rien de nouveau à facturer.
 - **RAM** : aucune.
 - **Oracle** : aucun. Le filtre lit le buffer du porteur et l'identifiant des
@@ -179,9 +197,12 @@ dans le code.
   `RoutingAlgorithm.select_links` lit déjà (« a phone recognizes them in
   their advertisements »). L'ordre par distance (proxy RSSI) est celui de la
   classe de base, inchangé.
-- **Interaction** : avec H3, un porteur en attente ne compose plus vers des
-  voisins quelconques, donc le focus ne joue que sur les liens ouverts par
-  l'autre bout. Sans H2, les porteurs de messages déjà livrés continuent de
+- **Interaction** : avec H1, un porteur en attente ne compose plus vers des
+  voisins quelconques, et ses voisins en attente non plus : un lien entre
+  un porteur en attente et un contact qui n'est pas la destination n'existe
+  plus que si l'un des deux est en spray (1,2 % des liens ouverts dans le
+  diagnostic). **Sous H1, le gain par retrait de H3 est donc presque nul
+  par construction** ; H3 se juge surtout sans H1. Sans H2, les porteurs de messages déjà livrés continuent de
   rappeler la destination.
 - **Référence** : propre au projet (revue de réalisme §3.3 et §7, run de
   diagnostic ci-dessus).
@@ -194,11 +215,10 @@ dans le code.
   connexion (`_exchange_metadata`) et suppriment leur copie
   (`BaseNode.learn_ack`). Avec H1, un porteur de message déjà livré qui
   rappelle la destination reçoit l'ack au premier lien et cesse de composer.
-- **Effet attendu** : moins de copies vivantes (aujourd'hui ~90 % de leur
-  temps de vie après la livraison), donc moins de liens inutiles vers les
-  destinations et de places occupées ; overhead −0,5 à −0,8 (0,77
-  transmission par livraison sert un message déjà livré). Livraison : +0 à
-  +1 point seule, davantage avec H1.
+- **Effet attendu** : moins de copies vivantes après livraison, donc moins
+  de liens inutiles vers les destinations et de places occupées ; overhead
+  en baisse, de moins de 0,77 transmission par livraison (borne haute,
+  surestimée, §2.3). Livraison : +0 à +1 point seule, davantage avec H1.
 - **Coût radio/énergie** : facturé par le moteur : 210 o par ack sur le lien
   de livraison (renvois, temps d'antenne et canal compris), 210 o par ack
   transmis sur une connexion, et 4 o par identifiant d'`outbox` en plus dans
@@ -229,8 +249,8 @@ dans le code.
   1 point** ; gardée parce qu'elle vise la seule perte que H1 et H2 ne
   touchent pas, et que la latence NICE est rapportée.
 - **Coût radio/énergie** : une transmission par transfert, dans l'overhead
-  (marge : 12,1 − 10,1 = 2,0 transmissions par livraison, plus les ~0,77
-  que H2 rend) : d'où la variante à 300 s. La table du contact est facturée
+  (marge : 12,1 − 10,1 = 2,0 transmissions par livraison, plus ce que H2
+  rend) : d'où la variante à 300 s. La table du contact est facturée
   une fois par connexion par `connection_table_bytes` =
   `per_destination_table_bytes(peer)` (8 o par destination que le pair
   porte), 0 quand H3 est désactivé.
@@ -246,6 +266,12 @@ dans le code.
   propre mémoire. Le focus ne sert pas dans `select_links` (lire la table
   d'un voisin avant la connexion serait l'oracle signalé pour
   `band_fanout`).
+- **Écarts assumés (convention du dépôt, comme `fresh_spray`)** : la table
+  du contact est facturée une seule fois par connexion, mais `decide` la lit
+  à jour à chaque tick tant que la connexion dure ; et `on_tick` compte
+  « à portée » toute paire dans la portée mutuelle, sans perte d'annonce
+  (fading, perte de port), donc un peu plus de rencontres qu'un téléphone
+  n'en entendrait.
 - **Référence** : T. Spyropoulos, K. Psounis, C. S. Raghavendra, *Spray and
   Focus: Efficient Mobility-Assisted Routing for Heterogeneous and
   Correlated Mobility*, IEEE PerCom Workshops, 2007 ; H. Dubois-Ferrière,
@@ -288,29 +314,40 @@ dans le code.
   21,6 %) et `delivered_within_600s_ratio` (≤ 10 min, acceptable ; v1
   67,1 %).
 - **Ablation** : un seul sweep `scripts/sweep_routing.py` sur `spray_wait_v2`
-  (9 variantes × 4 graines = 36 runs) : toutes idées actives, toutes
-  désactivées (= v1, garanti par le test d'équivalence), chaque idée seule,
-  chaque idée retirée, et H3 à 300 s. Le gain d'une idée est mesuré **par retrait**
-  (toutes − toutes sauf elle, graine par graine) : c'est sa contribution à
-  la combinaison qui deviendra le défaut.
+  (9 variantes × 4 graines = 36 runs) : les 8 combinaisons de H1, H2 et
+  H3 à 60 s (plan factoriel complet : v1, chaque idée seule, chaque paire,
+  toutes), plus toutes avec H3 à 300 s. La ligne v1 doit redonner, graine
+  par graine, la baseline v1 (contrôle de déterminisme). Le gain d'une idée
+  est mesuré **par retrait** (combinaison − combinaison sans elle, graine
+  par graine) ; après chaque rejet, le gain des idées restantes est
+  recalculé dans la combinaison restante, jusqu'à stabilité. La
+  combinaison finale doit aussi battre la v1 (> 1 point en moyenne, > 0 sur
+  chaque graine) et respecter les garde-fous.
 - Une idée rejetée est **retirée du code** (paramètre, branches, tests), pas
   laissée désactivée. Les idées retenues deviennent les défauts de
   `SprayAndWaitV2Routing`, sans toucher `SprayAndWaitRouting`.
 - Si l'ensemble retenu n'est pas une ligne du sweep, un run de confirmation
   (v2 finale contre v1, graines 1 à 4) vérifie la règle et les garde-fous.
-- La validation compare `spray_wait_v2` à la baseline v1 de validation qui
-  tourne déjà sur la VM (mêmes graines 42 1 2 3, même commande) : seuls les
-  4 runs de la v2 sont à lancer.
+- La validation compare `spray_wait_v2` à la baseline v1 de validation
+  (`archives/2026-11-30_17-59-16_comparaison_small.csv`, mêmes graines 42 1
+  2 3, même commande) : seuls les 4 runs de la v2 sont à lancer. Garde-fous
+  de validation : overhead ≤ 11,94, énergie algo ≤ 53,2 mAh/tél. On
+  rapporte moyenne ± IC95 et l'écart apparié graine par graine (graine 42
+  mise en avant). La décision est prise au réglage : si l'écart moyen de
+  validation est négatif, le résultat est rapporté « non confirmé en
+  validation », sans retoucher le code.
 
 ## 6. Risques et points à trancher
 
 - **H2 et H3 peuvent échouer au seuil de 1 point par retrait** : H2 parce
   qu'une bonne part de son effet passe par H1 et se mesure peut-être mieux
-  sur l'énergie, H3 parce que son plafond est de 1,0 à 1,8 point. La règle
+  sur l'énergie, H3 parce que son plafond est de 1,0 à 1,8 point et que
+  son gain par retrait sous H1 est presque nul par construction. La règle
   s'applique telle quelle ; si une idée rejetée baisse l'énergie algo de
   plus de 20 %, l'orchestrateur le signale à l'utilisateur.
-- **Overhead de H3** : 2 transmissions de marge par livraison ; la variante
-  à 300 s encadre ce coût.
+- **Overhead de H3** : 2 transmissions de marge par livraison. Sur le petit
+  run des tests, H3 seule fait +64 % d'overhead et toutes les idées +17 %
+  (relecture du 30 nov.) ; la variante à 300 s le borne.
 - **RAM de H3** : sonde avant le sweep et avant la validation.
 
 ## 7. Hors périmètre
