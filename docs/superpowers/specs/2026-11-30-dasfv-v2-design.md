@@ -200,8 +200,10 @@ un run complet). Les défauts de `DasfVV2Routing` sont les valeurs v2
 - **Risque :** la destination est entendue mais n'a pas de lien libre (ses
   6 liens sont pris) ou le lien est en panne prolongée (aléa corrélé 20 s) ;
   la v1 aurait passé la copie à un voisin peut-être déjà connecté à la
-  destination. L'ablation tranche ; une durée maximale de rétention n'est
-  ajoutée que si elle échoue pour cette raison (diagnostic à l'appui).
+  destination. L'ablation tranche. Aucune règle de secours (durée maximale
+  de rétention ou autre) n'est ajoutée dans cette v2 : si H1 échoue, on
+  regarde la latence et le diagnostic, et la piste est notée pour une
+  suite, hors de ce plan.
 - **Coût radio/énergie :** aucun octet en plus : le porteur se sert de sa
   propre écoute des annonces, déjà enregistrée par `on_tick`. Moins de
   transferts et d'établissements de connexion.
@@ -237,8 +239,9 @@ un run complet). Les défauts de `DasfVV2Routing` sont les valeurs v2
   bouts, puis maintien), facturés par le moteur, plus la table
   (`connection_table_bytes`) et les résumés. Garde-fou +20 % : à surveiller
   surtout pour `k_min=8`.
-- **RAM :** 2 à 4 fois plus de copies en tampon, soit quelques milliers
-  d'objets `Message` de plus : négligeable devant 0,6 Go.
+- **RAM :** plus de copies en tampon, mais bornées : `node_buffer_capacity`
+  100 × 1 000 téléphones = 100 000 copies au plus, quelques dizaines de Mo
+  par run, devant un pic v1 mesuré ≤ 0,6 Go. 12 workers restent possibles.
 - **Oracle :** non (aucune lecture nouvelle).
 - **Références :** T. Spyropoulos, K. Psounis, C. S. Raghavendra,
   *Efficient Routing in Intermittently Connected Mobile Networks: The
@@ -265,11 +268,19 @@ un run complet). Les défauts de `DasfVV2Routing` sont les valeurs v2
   garde aussi sa chance de livrer elle-même si elle recroise la
   destination.
 - **Coût radio/énergie :** des sprays en plus, seulement pour les messages
-  sans ack après 3 puis 10 min, facturés comme H2 ; la copie vide de la
-  source figure dans ses résumés (4 o par id, facturés par le moteur).
+  sans ack après 3 puis 10 min, facturés comme H2. **Principal risque pour
+  le garde-fou d'énergie :** tant que la copie vide est dans son tampon
+  (jusqu'à l'ack ou au TTL de 30 min), la source compte comme un nœud
+  « avec quelque chose à envoyer » (`network._update_connections`,
+  `if not snapshot.get(node_id)`). Elle continue donc d'ouvrir des
+  connexions, jusqu'à 6, à 12 s d'établissement payées aux deux bouts, alors
+  que la v1 cessait dès que sa dernière copie partait. Les connexions font
+  99,6 % de l'énergie algo. L'id de la copie dans les résumés ne coûte rien
+  de plus : `outbox` le liste déjà quand l'algorithme utilise les acks.
 - **RAM :** au plus une copie vide par message non acquitté chez sa source
-  (quelques messages par téléphone, TTL 30 min) : négligeable ; le tampon
-  (100 messages) n'est pas en jeu.
+  (quelques messages par téléphone, TTL 30 min), dans la même borne de
+  100 000 copies que H2 (tampons de 100 messages) : quelques dizaines de Mo
+  au plus.
 - **Oracle :** non. La source ne lit que son propre tampon ; elle sait si
   le message est livré uniquement par l'ack du moteur
   (`uses_delivery_acks`), jamais par un ensemble global.
@@ -303,19 +314,31 @@ un run complet). Les défauts de `DasfVV2Routing` sont les valeurs v2
    existant), avec un test d'équivalence v1 et un test unitaire par idée.
 2. Un seul sweep d'ablation `scripts/sweep_routing.py --algorithm dasfv_v2`
    sur les graines 1 à 4 : v1, chaque idée seule (H2 avec `k_min` 4 et 8),
-   toutes, toutes moins une, et la combinaison avec `k_min=8`
-   (10 variantes, 40 runs). La variante v1 doit retrouver ligne à ligne la
-   baseline `dasfv` (contrôle de déterminisme).
+   toutes, toutes moins une (9 variantes, 36 runs, 3 vagues à 12 workers,
+   1 h 30 à 2 h). La combinaison avec `k_min=8` n'est lancée qu'en
+   confirmation, si `k_min=8` l'emporte seul. La variante v1 doit retrouver
+   ligne à ligne la baseline `dasfv` (contrôle de déterminisme).
 3. Règle fixe (plan, Task 6) : une idée est candidate si elle passe seule
-   contre la v1 ; la combinaison des candidates doit passer contre la v1, et
-   aucune candidate ne doit faire perdre plus d'1 point à la combinaison.
+   contre la v1 ; la combinaison C des candidates doit passer contre la v1
+   (gain et garde-fous) ; et chaque idée X de C n'y reste que si C bat
+   « C moins X » de plus d'1 point en moyenne **et** sur chaque graine (les
+   garde-fous restent comparés à la v1). Pour un C à deux idées,
+   « C moins X » est la ligne de l'autre idée seule, déjà lancée.
 4. Les idées rejetées sont **retirées du code** ; les retenues deviennent les
    défauts de `dasfv_v2`. Si aucune ne passe, `dasfv_v2` n'est pas créé
    (seule l'archive du sweep est commitée, avec ce résultat négatif).
 5. Validation sur les graines 42 1 2 3, adoption 0,5 : `dasfv_v2` seul
-   (4 runs), comparé à la baseline v1 de validation que l'orchestrateur
-   fait tourner (`dasfv` v1 : 84,1 % sur la graine 1, 1 h 33 par run,
-   RSS < 1 Go).
+   (4 runs, une vague, 1,5 à 2 h), comparé à la baseline v1 de validation,
+   finie et commitée (`archives/2026-11-30_17-59-16_comparaison_small.csv` :
+   `dasfv` 84,79 ± 2,27 %, 1 h 33 par run, RSS < 1 Go). Critère commun à la
+   mission : v1 et v2 sur les 4 graines (moyenne ± IC à 95 % et écart
+   apparié par graine, graine 42 mise en avant). La décision est prise au
+   réglage ; si l'écart moyen de validation est négatif, le résultat est
+   rapporté « non confirmé en validation », sans retoucher le code.
+6. Enregistrer `dasfv_v2` au registre l'ajoute aussi à la liste par défaut
+   de `scripts/compare_algorithms.py` (`ALGORITHMS = ROUTING_NAMES`) : une
+   comparaison lancée sans `--algorithms` fait un run de plus par graine. À
+   écrire dans l'entrée README.
 
 ## Hors périmètre
 
