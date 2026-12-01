@@ -57,6 +57,15 @@ flowchart TD
   rappellent encore la destination (les acks n'ont pas passe l'ablation).
 - `L` fixe, independant de la densite.
 - N'exploite pas les bornes.
+- **Le gain depend de la decouverte parfaite du simulateur.** Un porteur en
+  attente ne compose que vers ses destinations *visibles* : le moteur donne a
+  chaque telephone, a chaque seconde, tous ses voisins a portee, et le
+  destinataire y est reconnu sans delai ni cout (limite n° 2 de
+  `docs/revue/2026-11-12-realisme.md`). Un vrai telephone decouvre ses voisins
+  avec retard et en rate : les +4,6 points de livraison mesures sont une borne
+  haute, a confirmer avec un modele de decouverte (scan BLE intermittent,
+  annonces perdues). Les regles anti-oracle de `CLAUDE.md` autorisent cette
+  lecture des voisins, d'ou l'absence de signalement en relecture.
 
 ## References
 

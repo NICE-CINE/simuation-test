@@ -78,6 +78,16 @@ flowchart TD
   réinjection par la source (H3) livrait plus (+6,28 points seule) mais
   multipliait l'overhead par 1,78 et a été retirée ; `k_min=8` (+5,84
   points) aussi, à ×1,63.
+- **Le gain dépend de la découverte parfaite du simulateur.** H1 garde la
+  copie dès que le porteur « entend » la destination : le moteur donne à
+  chaque téléphone, à chaque seconde, tous ses voisins à portée, et le
+  destinataire y est reconnu sans délai ni coût (limite n° 2 de
+  `docs/revue/2026-11-12-realisme.md`). Un vrai téléphone découvre ses
+  voisins avec retard et en rate : les +5,5 points de livraison mesurés sont
+  une borne haute, à confirmer avec un modèle de découverte (scan BLE
+  intermittent, annonces perdues). Les règles anti-oracle de `CLAUDE.md`
+  autorisent cette lecture des voisins, d'où l'absence de signalement en
+  relecture.
 
 ## References
 
