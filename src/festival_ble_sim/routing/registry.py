@@ -19,6 +19,7 @@ from .spray_and_wait import SprayAndWaitRouting
 from .spray_wait_v2 import SprayAndWaitV2Routing
 from .tide import TideRouting
 from .tide_g import TIDE_G2_KWARGS, TideGRouting
+from .tide_v2 import TideV2Routing
 
 # The one registry main.py and every script build algorithms from, so the
 # same --seed gives the same run whichever entry point launched it.
@@ -43,6 +44,7 @@ _FACTORIES: Dict[str, Callable[[int, int], RoutingAlgorithm]] = {
     "band_fanout": lambda seed, copies: BandFanoutRouting(seed=seed),
     "bitchat": lambda seed, copies: BitchatRouting(),
     "horizon": lambda seed, copies: HorizonRouting(),
+    "tide_v2": lambda seed, copies: TideV2Routing(seed=seed),
 }
 
 ROUTING_NAMES: Tuple[str, ...] = tuple(_FACTORIES)
