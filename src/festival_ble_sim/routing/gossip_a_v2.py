@@ -36,6 +36,13 @@ class GossipAV2Routing(GossipARouting):
         self._linked: Dict[int, Dict[int, float]] = {}
         self._last_link_prune = 0.0
         self._tick_now = 0.0
+        self._link_cap = True
+
+    def on_ble_config(self, ble_config) -> None:
+        super().on_ble_config(ble_config)
+        # Without a link cap max_links is every neighbor: a reserve would only
+        # drop the farthest ones.
+        self._link_cap = ble_config.max_concurrent_links is not None
 
     def on_tick(self, now: float, neighbors_by_node: Dict[int, List["BaseNode"]]) -> None:
         self._tick_now = now
@@ -81,7 +88,8 @@ class GossipAV2Routing(GossipARouting):
         # max_concurrent_links - reserved_dst_slots links it only dials its own
         # destinations, which frees slots at both ends (soft cap: others may
         # still dial it).
-        chosen = (dsts + others[:max(0, max_links - self._reserved_dst_slots)])[:max_links]
+        reserve = self._reserved_dst_slots if self._link_cap else 0
+        chosen = (dsts + others[:max(0, max_links - reserve)])[:max_links]
         if self._link_choice == "least_recent":
             for n in chosen:
                 self._linked.setdefault(sender.id, {})[n.id] = now

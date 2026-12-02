@@ -78,7 +78,13 @@ Scenario de reglage, graines 1 a 4, contre la v1 (archive
   +2,37 points en 2 min contre B4=3 seule, mais -0,12 sur la graine 4,
   overhead x1,22 (garde-fou a x1,20). Dans l'ensemble B4=1 : +0,60 point
   seulement.
-- Plafond souple : les appels entrants remplissent encore les places.
+- B1 date un lien des que `select_links` l'appelle, avant ses 12 s de mise
+  en connexion : un pair sorti de portee pendant ce temps passe quand meme
+  en fin de liste pour `link_memory_s` (600 s). Gardee telle quelle, car
+  c'est la version mesuree.
+- Plafond souple : les appels entrants remplissent encore les places. Sans
+  plafond de liens (`ble.max_concurrent_links=None`), la reserve ne
+  s'applique pas.
 - Energie de connexion sur des couts estimes (`docs/energie/consommation.md`).
 - `gossip_a_v2_eco` : les 3 places reservees ralentissent la propagation
   (part en 2 min inchangee, pas amelioree) ; le gain est d'energie.

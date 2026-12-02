@@ -91,6 +91,15 @@ def test_reserved_slots_are_kept_for_destinations():
         GossipAV2Routing(reserved_dst_slots=-1)
 
 
+def test_no_reserve_without_a_link_cap():
+    a = _node(1)
+    peers = [_node(i, x=float(i)) for i in (2, 3, 4, 5)]
+    a.store_message(_msg())
+    algo = GossipAV2EcoRouting()
+    algo.on_ble_config(BleConfig(max_concurrent_links=None))
+    assert set(algo.select_links(a, peers, len(peers))) == set(peers)
+
+
 def test_a_relay_reserves_no_slot_for_a_relayed_copy():
     # A relay only sees GOSSIP-A's anonymous tag: no reserved slot for the
     # destination of a copy it did not create, which only goes first among
