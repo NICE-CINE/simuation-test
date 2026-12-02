@@ -98,7 +98,7 @@ def test_both_entry_points_build_from_the_shared_registry():
 def test_seeded_algorithms_receive_the_run_seed():
     from festival_ble_sim.routing.registry import build_routing
 
-    for name in ("gossip_a", "tide", "tide_g", "tide_g2", "eco_sf", "band_fanout"):
+    for name in ("gossip_a", "gossip_a_v2", "tide", "tide_g", "tide_g2", "eco_sf", "band_fanout"):
         draws = {build_routing(name, seed)._rng.random() for seed in (1, 2)}
         assert len(draws) == 2, name
 
