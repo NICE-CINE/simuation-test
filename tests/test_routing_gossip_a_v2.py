@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import sweep_routing  # noqa: E402
 
 # Every v2 idea at its v1 value: the run must be gossip_a's, exactly.
-V1_KWARGS = {"reserved_dst_slots": 0}
+V1_KWARGS = {"reserved_dst_slots": 0, "link_choice": "nearest"}
 
 
 def _report(algo):
@@ -111,4 +111,55 @@ def test_v2_defaults_change_the_run():
 
 def test_reserved_slots_alone_change_the_run():
     v2 = GossipAV2Routing(seed=11, **{**V1_KWARGS, "reserved_dst_slots": 3})
+    assert _report(v2) != _report(GossipARouting(seed=11))
+
+
+def test_rejects_invalid_link_parameters():
+    with pytest.raises(ValueError):
+        GossipAV2Routing(link_choice="random")
+    with pytest.raises(ValueError):
+        GossipAV2Routing(link_memory_s=0.0)
+
+
+def test_least_recent_links_go_to_peers_not_linked_lately():
+    algo = GossipAV2Routing(**{**V1_KWARGS, "link_choice": "least_recent", "link_memory_s": 60.0})
+    a, near, far, dst = _node(1), _node(2, x=1.0), _node(3, x=10.0), _node(99, x=20.0)
+    a.store_message(_msg())
+    algo.on_tick(0.0, {})
+    assert algo.select_links(a, [near, far], 1) == [near]
+    algo.on_tick(10.0, {})
+    assert algo.select_links(a, [near, far], 1) == [far]
+    assert algo.select_links(a, [near, far, dst], 1) == [dst]
+    algo.on_tick(100.0, {})
+    # Pruned: every link was opened at least link_memory_s ago.
+    assert all(not peers for peers in algo._linked.values())
+    assert algo.select_links(a, [near, far], 1) == [near]
+
+
+def test_a_link_is_remembered_at_both_ends():
+    algo = GossipAV2Routing(**{**V1_KWARGS, "link_choice": "least_recent"})
+    a, b, c = _node(1), _node(2, x=1.0), _node(3, x=2.0)
+    a.store_message(_msg())
+    b.store_message(_msg(msg_id=2, src_id=2))
+    algo.on_tick(0.0, {})
+    assert algo.select_links(a, [b], 1) == [b]
+    algo.on_tick(10.0, {})
+    assert algo.select_links(b, [a, c], 1) == [c]
+
+
+def test_least_recent_without_history_keeps_the_base_order():
+    # Nothing linked yet: least_recent ranks like RoutingAlgorithm.select_links
+    # (destinations, then nearest). A fresh instance each time, since
+    # select_links records the links it picks.
+    a = _node(1)
+    a.store_message(_msg(dst_id=99))
+    neighbors = [_node(i, x=float(10 - i)) for i in range(2, 8)] + [_node(99, x=30.0)]
+    for max_links in (1, 3, 7):
+        algo = GossipAV2Routing(**{**V1_KWARGS, "link_choice": "least_recent"})
+        algo.on_tick(0.0, {})
+        assert algo.select_links(a, neighbors, max_links) == RoutingAlgorithm.select_links(algo, a, neighbors, max_links)
+
+
+def test_least_recent_alone_changes_the_run():
+    v2 = GossipAV2Routing(seed=11, **{**V1_KWARGS, "link_choice": "least_recent"})
     assert _report(v2) != _report(GossipARouting(seed=11))
