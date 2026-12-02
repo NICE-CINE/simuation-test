@@ -1,11 +1,13 @@
 # TIDE v2 (`tide_v2`) — design
 
-> **Statut** : design écrit le 30 nov. 2026 sur `feat/algos-v2`, puis
-> complété avec les chiffres de la baseline v1 et du run de diagnostic.
-> **Résultat négatif : le plan s'arrête à sa porte d'entrée (Task 0), sans
-> code.** Le critère « +1 point de livraison » est arithmétiquement
-> impossible pour `tide` (§4). Les hypothèses (§2) restent décrites pour
-> référence, au cas où l'utilisateur fixerait un autre critère. Plan :
+> **Statut** : **révisée le 2 déc. 2026 : critère latence ou énergie.**
+> Écrite le 30 nov. 2026 sur `feat/algos-v2`, avec la baseline v1 et un run
+> de diagnostic. Elle s'était arrêtée à la porte du plan (Task 0) : le
+> critère d'alors (« +1 point de livraison ») était arithmétiquement hors
+> d'atteinte (§1.2). L'utilisateur l'a remplacé le 1er déc. par un critère
+> de latence **ou** d'énergie (§« Critères »). Cette révision reclasse les
+> hypothèses selon ce critère (§2.0), retarde H3 vers la part ≤ 2 min,
+> ajoute H5 et fixe l'ablation (§2.6). Plan :
 > `docs/superpowers/plans/2026-11-30-tide-v2.md`.
 >
 > **Sources des chiffres**
@@ -13,6 +15,8 @@
 >   (code `f3dafcc`, `dirty` False), analysée dans
 >   `docs/resultats/2026-11-30-baseline-v1.md`. Moyenne ± IC95 sur les
 >   graines 1 à 4.
+> - Baseline v1 de validation : `archives/2026-11-30_17-59-16_comparaison_small.csv`
+>   (code `89df970`), graines 42 1 2 3.
 > - Diagnostic : `diag_tide.py`, graines 1 et 2, sortie
 >   `diag_tide_s1s2.json` (script et sortie gardés hors du dépôt, dans le
 >   scratchpad de la session qui a écrit ce document). L'instrumentation ne
@@ -21,24 +25,40 @@
 
 ## Objectif
 
-Une v2 de `tide` qui livre plus, sans toucher à `TideRouting` : `tide_g` et
-`tide_g2` en héritent, donc aucun défaut de `TideRouting` ne change. La v2
-serait une sous-classe `TideV2Routing` enregistrée sous le nom `tide_v2`,
-dont le constructeur porterait les défauts v2. Chaque idée serait un
-paramètre de constructeur, et la v2 avec toutes les idées désactivées rendrait
-exactement le rapport de la v1.
+Une v2 de `tide` qui livre **plus vite** (part livrée en ≤ 2 min) ou
+**moins cher** (énergie algo), sans perdre de livraison et sans toucher à
+`TideRouting` : `tide_g` et `tide_g2` en héritent, donc aucun défaut de
+`TideRouting` ne change. La v2 est une sous-classe `TideV2Routing`
+enregistrée sous le nom `tide_v2`, dont le constructeur porte les défauts
+v2. Chaque idée est un paramètre de constructeur, et la v2 avec toutes les
+idées désactivées rend exactement le rapport de la v1.
 
-## Critères (communs aux 5 algos de la mission, inchangés)
+## Critères (fixés par l'utilisateur le 1er déc. 2026)
 
-- Métrique principale : `delivery_ratio`. Garde-fous : `overhead` et
-  `avg_algo_energy_consumed_mah` au plus +20 % par rapport à la v1 sur le
-  même scénario.
-- Une règle est retenue si le gain moyen dépasse **1 point** de livraison
-  **et** que le gain est positif sur **chaque** graine de réglage (1 à 4).
-- La graine 42 ne sert jamais au réglage, seulement à la validation.
-- On rapporte aussi les objectifs NICE de latence :
-  `delivered_within_120s_ratio` (≤ 2 min) et `delivered_within_600s_ratio`
-  (≤ 10 min).
+Mesurés sur le scénario de réglage, graines 1 2 3 4, appariés par graine
+contre la v1.
+
+- Une idée (ou un ensemble d'idées) est **retenue** si :
+  - **(L)** le gain moyen de `delivered_within_120s_ratio` dépasse
+    **+2 points** **et** il est positif sur **chaque** graine ;
+  - **ou (E)** `avg_algo_energy_consumed_mah` baisse de plus de **10 %** en
+    moyenne (rapport des moyennes < 0,90) **et** baisse sur **chaque**
+    graine.
+- **Garde-fous**, toujours : `delivery_ratio` moyen pas plus de
+  **0,2 point** sous la v1 ; `overhead` ≤ ×1,20 et
+  `avg_algo_energy_consumed_mah` ≤ ×1,20 de la v1 (rapports des moyennes).
+- On rapporte aussi `delivered_within_600s_ratio`, `avg_latency_s`,
+  `p95_latency_s` et `delivery_ratio`.
+- L'ensemble retenu doit lui-même passer le critère contre la v1. Méthode
+  d'ablation de `dasfv_v2` et `spray_wait_v2` : tout activé, tout désactivé
+  (= v1), chaque idée seule, chaque idée retirée. Une idée qui ne passe pas
+  est **retirée du code**.
+- **La graine 42 ne sert jamais au réglage.**
+- **Validation** : scénario de validation (adoption 0,5, graines 42 1 2 3),
+  `tide_v2` seule, comparée à la baseline v1 déjà archivée
+  (`archives/2026-11-30_17-59-16_comparaison_small.csv`). Le critère doit y
+  tenir dans le même sens : gain de la métrique retenue, garde-fous
+  respectés.
 
 ## Scénarios
 
@@ -49,8 +69,7 @@ exactement le rapport de la v1.
   festivaliers dont 1 000 avec l'appli, mobilité `group`, warm-up 2 700 s,
   cooldown 1 800 s, radio de foule du CLI.
 - **Validation** (graines 42 1 2 3) : le même avec `--adoption 0.5`
-  (2 000 téléphones). Sur la graine 1, `tide` v1 y livre 98,97 % (1 h 25 par
-  run, mesure de l'orchestrateur).
+  (2 000 téléphones). `tide` v1 y met 1 h 25 par run.
 - La perte de port est activée par `--set` : le code garde son défaut (un
   seul compartiment à 0 dB). Toute comparaison avec un run sans ce `--set`
   est fausse.
@@ -72,15 +91,32 @@ exactement le rapport de la v1.
 | Évictions | 0 |
 | Livraison des réponses | 99,5 ± 0,4 % |
 
-### 1.2 Plafond de livraison
+Par graine, les deux métriques du critère (et le reste de ce qui sera
+rapporté) :
 
-Le gain possible par graine vaut `100 − livraison` : 0,73, 0,73, 0,75 et
-0,70 point. **Le critère (+1 point en moyenne, positif sur chaque graine)
-est donc arithmétiquement hors d'atteinte**, quelle que soit l'idée. Le vrai
-plafond est encore plus bas : la meilleure livraison observée, tous algos
-confondus, est de 99,44 à 99,71 % selon la graine (baseline §3), soit 0,17
-à 0,41 point au-dessus de `tide` (99,44 − 99,27 sur g2, 99,71 − 99,30 sur
-g4).
+| Graine | Livraison | ≤ 2 min | ≤ 10 min | Latence | p95 | Overhead | Énergie algo | Connexions / algo |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 99,27 | 55,32 | 96,82 | 155 | 487 | 99,94 | 38,93 | 98,7 % |
+| 2 | 99,27 | 51,76 | 94,97 | 180 | 567 | 98,79 | 38,20 | 98,8 % |
+| 3 | 99,25 | 52,22 | 95,90 | 166 | 517 | 99,36 | 38,79 | 98,8 % |
+| 4 | 99,30 | 53,69 | 95,81 | 166 | 531 | 98,67 | 39,27 | 98,8 % |
+
+Validation (adoption 0,5), v1, graines 42 / 1 / 2 / 3 : livraison 99,11 /
+98,97 / 98,42 / 99,10 % ; ≤ 2 min 46,92 / 45,42 / 43,97 / 44,11 % ;
+énergie algo 38,34 / 38,66 / 38,24 / 38,08 mAh ; overhead 150,6 / 153,3 /
+154,8 / 152,5.
+
+Pour le critère : la marge sur la part ≤ 2 min est large (47 % des
+messages livrés après 2 min), et l'énergie algo est presque toute de
+l'énergie de connexion (§1.6).
+
+### 1.2 Plafond de livraison (porte du 30 nov., sans objet pour le nouveau critère)
+
+Le gain de livraison possible par graine vaut `100 − livraison` : 0,73,
+0,73, 0,75 et 0,70 point. C'est ce qui a arrêté la v2 le 30 nov. Avec le
+nouveau critère, la livraison n'est plus qu'un garde-fou (−0,2 point au
+plus). Une idée qui ne viserait que la livraison n'a donc plus rien à
+gagner : elles sont écartées (§2.0, §3).
 
 ### 1.3 Où se perdent les 0,7 % restants
 
@@ -97,21 +133,16 @@ simulées :
 
 - **Le routage n'est presque jamais en cause.** Toutes les sources
   diffusent leur message. Un seul message par graine a eu un porteur à
-  portée de son destinataire sans être livré (dernier saut raté : lien pas
-  prêt, créneaux pleins). Les autres pertes viennent de destinataires que
-  les copies n'ont jamais approchés : départ (churn) peu après la création,
-  ou téléphone isolé. Le relevé « actif » ne voit pas un départ survenu
-  entre la création et la fin du TTL, et les deux cas ne se distinguent pas
-  ici.
-- **La perte de port pèse un peu.** Taux de perte selon la perte de port du
-  destinataire : 0,53 % / 0,56 % à 0 dB, 0,95 % / 0,83 % à 5 dB et
-  0,84 % / 1,02 % à 10 dB. C'est 1,5 à 1,8 fois plus pour un téléphone en
-  poche ou en sac, mais sur 2 à 7 messages par case.
-- Les réponses suivent le même profil : 15 et 7 non livrées, presque
-  toutes « aucun porteur à portée ».
+  portée de son destinataire sans être livré. Les autres pertes viennent
+  de destinataires que les copies n'ont jamais approchés (départ ou
+  téléphone isolé).
+- **La perte de port pèse un peu** : 1,5 à 1,8 fois plus de pertes pour un
+  destinataire en poche ou en sac, sur 2 à 7 messages par case.
 
-Conclusion : il reste environ un message par graine (0,05 point) qu'un
-meilleur routage pourrait récupérer.
+Pour le garde-fou de livraison : les pertes ne viennent pas du nombre de
+copies (20,9 porteurs par message livré en moyenne, §1.4). Une idée qui
+retire des liens ou des copies a de la marge avant de coûter 0,2 point,
+tant qu'elle n'isole pas un destinataire.
 
 ### 1.4 Latence
 
@@ -124,10 +155,13 @@ meilleur routage pourrait récupérer.
 
 - La source diffuse vite (7 s en médiane), et le dernier saut coûte
   surtout l'ouverture de lien (`connection_setup_s` = 12 s, relevés à
-  10 s près).
+  10 s près). Le p90 du dernier saut (42 à 46 s) est le temps d'attente
+  d'un créneau libre ou d'un lien prêt.
 - Le reste, environ 80 s en médiane, est la **recherche** : le temps qu'une
-  des ~14 copies passe à portée du destinataire. C'est là que se jouent la
-  part ≤ 2 min (53 %) et la queue au-delà de 10 min (4,1 %).
+  des ~14 copies passe à portée du destinataire. C'est là que se joue la
+  part ≤ 2 min. Les leviers L sont donc : plus de chercheurs plus tôt (H3),
+  moins de copies retardées (H4), des créneaux libres pour le dernier saut
+  (H2, H5).
 
 ### 1.5 Décisions et créneaux de liaison
 
@@ -138,226 +172,339 @@ meilleur routage pourrait récupérer.
 | Transferts : îlot / focus / spray | 71 % / 20 % / 9 % | 72 % / 20 % / 9 % |
 | Décisions refusées parce que le contact est un membre | 29 % | 29 % |
 | Décisions refusées par le budget de synchronisation | 5,7 % | 4,9 % |
-| Liens ouverts vers un relais | 53 % | 53 % |
-| Liens ouverts vers un destinataire | 2,5 % | 2,3 % |
-| Liens ouverts par un porteur dont toutes les copies sont passives | 24 % | 22 % |
-| … dont vers un destinataire | 4,3 % | 4,5 % |
+| Liens ouverts (choix de `select_links`) | 287 136 | 281 433 |
+| … vers un relais | 53 % | 53 % |
+| … vers un destinataire | 2,5 % | 2,3 % |
+| … par un porteur dont toutes les copies sont passives | 23,9 % | 22,1 % |
+| … … dont vers un destinataire | 4,3 % | 4,5 % |
 
-- **Mon estimation de la phase 2 était fausse.** J'attendais 230 voisins et
-  6 à 15 % de relais. La réalité : 74 voisins et **67 % de téléphones
-  relais**. L'élection donne `ρ_cible/ρ` ≈ 15/74 ≈ 20 % de relais, mais un
-  relais garde son rôle tant qu'il porte des messages d'autres nœuds, et un
-  membre qui ne voit aucun relais pendant 30 s relaie lui-même. Les plus
-  proches voisins comptent donc déjà une majorité de relais.
+- 67 % des téléphones agissent comme relais : un relais garde son rôle tant
+  qu'il porte des messages d'autres nœuds, et un membre qui ne voit aucun
+  relais pendant 30 s relaie lui-même.
 - En foule, TIDE livre surtout **par îlots** (71 % des transferts). Les
   jetons initiaux sont faibles (`16 √(10/74)` ≈ 6).
-- **Les copies passives occupent bien des créneaux** : 22 à 24 % des
+- **Les copies passives occupent des créneaux** : 22 à 24 % des
   ouvertures de lien viennent d'un porteur qui ne peut plus rien envoyer
   qu'à son destinataire ou en îlot, et moins de 5 % de ces liens vont au
   destinataire.
 
 ### 1.6 Énergie
 
-98,8 % de l'énergie algo part dans les connexions (98,7 % / 98,8 % dans le
-diagnostic : 38,43 sur 38,93 mAh, 37,74 sur 38,20 mAh). Les octets émis ne
-pèsent presque rien. Le levier énergie, c'est le nombre d'ouvertures et la
-durée de tenue des liens, pas l'air.
+98,8 % de l'énergie algo part dans les connexions (38,43 sur 38,93 mAh,
+37,74 sur 38,20 mAh). On peut la séparer avec les comptes du §1.5, en
+supposant que chaque choix de `select_links` ouvre une connexion (c'est le
+cas : le moteur ouvre tout ce que `select_links` rend, dans la limite des
+créneaux libres) :
+
+- **Ouvertures** : `connection_setup_mah` = 12 s × 14,5 mA = 0,0483 mAh,
+  facturé aux deux bouts. 2 × 287 136 × 0,0483 / 1 000 téléphones =
+  **27,8 mAh** par téléphone (g1), 27,2 mAh (g2) : **72 %** de l'énergie
+  de connexion.
+- **Tenue des liens** : le reste, ~10,6 mAh (28 %), à 3 mA par lien tenu
+  au-delà du premier. Sur les 5 400 s où le moteur tourne (3 600 s
+  mesurées + 1 800 s de cooldown), cela fait en moyenne ~2,4 liens de plus
+  que le premier, soit **~3,4 liens tenus** par téléphone (davantage
+  pendant sa présence, puisque le churn le retire une partie du temps).
+- Les octets émis ne pèsent presque rien (1,2 %).
+
+Le levier énergie, c'est donc d'abord **le nombre d'ouvertures**, ensuite
+le nombre de liens tenus. Pas l'air.
 
 ### 1.7 Historique (réglage du 2 oct.)
 
 Ancien moteur (`random_waypoint`, 1 000 nœuds, 900 s, ~41 % de livraison).
-Résultats recalculés depuis les CSV archivés :
 
 - `l_max` 12 → 16 : +4,1 points, retenu.
-- Réinjection rapide `(60, 180, 600)` seule : +2,9 points (positive sur les
-  4 graines, overhead ×1,10). Elle **n'a pas été rejetée** : la combinaison
-  `fast+l16` dépassait le garde-fou d'overhead (×1,23), et `l16` seul a été
-  préféré.
+- Réinjection rapide `(60, 180, 600)` seule : +2,9 points de livraison
+  (positive sur les 4 graines, overhead ×1,10). Écartée à l'époque parce que
+  `fast+l16` dépassait le garde-fou d'overhead (×1,23).
 - B1 (pas de spray vers un contact dense) : −3 à −23 points, rejeté.
-- B2 (une seule copie d'îlot par message et par tick) : +0,6 point, dans le
-  bruit, rejeté.
+- B2 (une seule copie d'îlot par message et par tick) : +0,6 point, rejeté.
 - Transitivité PRoPHET : coûteuse en CPU à grande échelle, laissée off.
 
-Le sweep du 22 nov. (nouvelle radio, sans perte de port, jamais terminé)
-prévoyait `reinjection_schedule_s=(90.0, 180.0, 600.0)`,
-`max_syncs_per_minute=10` et `max_syncs_per_minute=None` : ces réglages
-sont repris en H3 et H4.
+### 1.8 Ce que disent les v2 déjà faites
 
-## 2. Hypothèses (pour référence)
+- `spray_wait_v2` (`useful_links_only`) : un porteur dont toutes les copies
+  attendent n'ouvre plus de lien que vers ses destinations. Énergie algo
+  ×0,26, part ≤ 2 min 22 → 37 %, overhead ×0,92 : 92 % des liens de la v1
+  ne transportaient rien et prenaient des créneaux, destinations comprises.
+  H2 est la même règle pour TIDE, mais la part de liens visée est bien plus
+  faible ici (22 à 24 %, §1.5).
+- `dasfv_v2` : garder la copie chez un porteur qui entend la destination
+  (moins de sauts, overhead ×0,69). TIDE le fait déjà presque : un porteur
+  qui entend la destination garde sa copie quand il en donne une (îlot,
+  spray), et le focus ne la lui prend que vers un contact d'utilité plus
+  haute, ce qui est rare quand sa fraîcheur vaut 1.
+- Ces gains reposent sur la découverte parfaite des voisins du simulateur
+  (§5).
 
-Aucune ne peut passer le critère actuel : le gain de livraison est borné
-par 0,70 à 0,75 point par graine (§1.2), et la part récupérable par le
-routage est de l'ordre de 0,05 point (§1.3). Pour chacune, on indique
-aussi ce qu'elle pourrait gagner sur un autre critère, si l'utilisateur en
-fixait un, par exemple la part ≤ 2 min ou l'énergie algo à livraison égale.
+## 2. Hypothèses
 
-Les portes du plan (Task 0 Step 2), appliquées aux chiffres du §1.5 :
-H1 **tombe** (67 % de relais, 53 % des liens vont déjà vers un relais) ;
-H2 passe (22 à 24 % des ouvertures par des porteurs passifs ≥ 5 %) ; H4
-passe (4,9 à 5,7 % de refus ≥ 0,1 %) ; H3 n'a pas de porte.
+### 2.0 Reclassement selon le nouveau critère
 
-### H1 — Liens d'abord vers les relais entendus (`relay_announce_s`) — tombée à la porte
+| Idée | Vise | Effet attendu (réglage, contre v1) | Dans l'ablation |
+|---|---|---|---|
+| H1 annonces de relais (`relay_announce_s`) | aucun | ne réduit pas les ouvertures (elle les reclasse), ajoute des annonces ; au mieux quelques secondes sur 9 % des transferts | **non** (tombée à la porte, et sans levier L ni E) |
+| H2 copies passives : liens vers le seul destinataire (`passive_dst_links_only`) | **E** (L en second) | E ×0,82 à ×0,90 ; ≤ 2 min 0 à +2 points | oui |
+| H3 réinjection plus tôt (`reinjection_schedule_s`) | **L** (nouvelle valeur) | ≤ 2 min +1 à +3 points ; overhead ×1,05 à ×1,15 ; E ×1,00 à ×1,05 | oui, à `(60, 120, 600)` |
+| H4 pas de budget de synchronisation (`max_syncs_per_minute`) | **L** | ≤ 2 min +1 à +4 points ; overhead ×1,10 à ×1,30 ; E ×1,00 à ×1,05 | oui, à `None` (et `10`) |
+| H5 plafond de liens composés (`dial_link_cap`), **nouvelle** | **E** | E ×0,70 à ×0,85 ; ≤ 2 min −4 à +1 point | oui, à `3` |
 
-- **Paramètre** : `relay_announce_s: Optional[float]`, v1 = `None`,
-  valeur v2 testée : `60.0`. Taille d'une annonce : attribut de classe
-  `relay_announce_bytes = 16` (format binaire compact, comme les ACK
-  diffusés de `managed_flood` ; valeur estimée).
-- **Mécanisme** : chaque téléphone qui agit comme relais
-  (`_acts_as_relay` : élu, borne ou repli) diffuse une annonce de rôle
-  toutes les `relay_announce_s` secondes, à sa propre phase
-  (`node_id mod période`), par `control_broadcasts`. Chaque récepteur garde
-  l'heure de la dernière annonce reçue de chaque émetteur. `select_links`
-  classe les candidats : destinataires d'abord (comme la v1), puis les
-  voisins entendus comme relais dans les `2 × relay_announce_s` dernières
-  secondes (une annonce perdue tolérée), puis les plus proches. `decide`
-  ne change pas.
-- **Pourquoi elle tombe** : sa prémisse (peu de relais parmi les plus
-  proches) est bien plus faible que prévu : 67 % des téléphones agissent
-  comme relais, et 53 % des liens ouverts vont déjà vers un relais (§1.5).
-  Il reste 47 % de liens vers des non-relais, ce n'est donc pas nul. C'est
-  le seuil de 0,5, fixé avant le diagnostic (plan, Task 0), qui la fait
-  tomber. Avec le critère actuel, elle n'aurait de toute façon rien à
-  gagner (§1.2).
-- **Ce qu'elle pourrait gagner ailleurs** : peu. Au mieux, quelques
-  secondes sur le spray (9 % des transferts), donc presque rien sur la part
-  ≤ 2 min. En contrepartie, ~16 à 40 o/s d'annonces sur tout le site et une
-  table de moins de 10 Mo par processus.
-- **Oracle** : aucun ajout. Avant la connexion, le porteur ne lit que les
-  annonces qu'il a **reçues** (facturées, perdables, jusqu'à 2 min de
-  retard). `decide` lit toujours le rôle réel du contact une fois connecté,
-  comme la v1 (déjà facturé par les 2 octets de drapeaux de
-  `connection_table_bytes`).
+Écartées parce qu'elles ne visent que la livraison, ou rien du critère :
+H1 (ci-dessus), B1 et B2 du 2 oct., la transitivité PRoPHET et H3 à sa
+valeur du 30 nov. `(90, 180, 600)`, qui visait surtout la part ≤ 10 min et
+la livraison (un seul palier avant 2 min). Détails au §3.
+
+Quatre idées dans l'ablation (au plus cinq permises), H4 à deux niveaux.
+
+Les effets attendus sont des estimations tirées du §1 ; seule l'ablation
+décide.
+
+### H1 — Liens d'abord vers les relais entendus (`relay_announce_s`) — écartée
+
+- **Paramètre** : `relay_announce_s: Optional[float]`, v1 = `None`, valeur
+  prévue `60.0` ; annonces de 16 o par `control_broadcasts`.
+- **Mécanisme** : chaque relais diffuse une annonce de rôle ;
+  `select_links` classe destinataires, puis relais entendus, puis les plus
+  proches.
+- **Pourquoi elle est écartée** : tombée à la porte du diagnostic (67 % de
+  relais, 53 % des liens vont déjà vers un relais). Pour le nouveau
+  critère, elle ne vise rien : elle **reclasse** les liens sans en ouvrir
+  moins (E inchangée, plus le coût des annonces : ~16 à 40 o/s sur le site,
+  une table de moins de 10 Mo par processus), et ne touche que le spray
+  (9 % des transferts), donc presque pas la recherche (L). Une version
+  « filtre » (ne composer que les relais entendus) ouvrirait moins de liens,
+  mais couperait des îlots vers les membres (71 % des transferts passent
+  par des îlots, vers des relais ou non) pour un coût d'annonces en plus :
+  H5 vise la même économie sans annonce.
 - **Référence** : W. Heinzelman, A. Chandrakasan, H. Balakrishnan,
   *Energy-Efficient Communication Protocol for Wireless Microsensor
-  Networks*, HICSS 2000 (LEACH : les chefs de grappe élus diffusent une
-  annonce, les membres s'y rattachent).
+  Networks*, HICSS 2000 (LEACH).
 
 ### H2 — Copies passives : liens vers le seul destinataire (`passive_dst_links_only`)
 
-- **Paramètre** : `passive_dst_links_only: bool`, v1 = `False`, v2 à
-  tester : `True`.
-- **Mécanisme** : une copie est *passive* si elle a 0 jeton (copie
-  d'îlot, ou fantôme de la source), sauf si c'est la copie de la source et
-  que sa prochaine réinjection est due (âge ≥ prochain palier de
+- **Paramètre** : `passive_dst_links_only: bool`, v1 = `False`, v2 =
+  `True`.
+- **Mécanisme** : une copie est *passive* si elle a 0 jeton (copie d'îlot,
+  ou fantôme de la source), sauf si c'est la copie de la source et que sa
+  prochaine réinjection est due (âge ≥ prochain palier de
   `reinjection_schedule_s`). Une copie sans jetons encore attribués ou à
   1 jeton (focus) est active. Si **toutes** les copies du porteur sont
   passives, `select_links` ne garde que les candidats destinataires de ses
-  messages. Les liens que d'autres ouvrent vers lui restent utilisables.
-- **Pourquoi elle ne peut pas passer** : elle vise l'énergie, pas la
-  livraison. Elle peut même en coûter un peu : les îlots font 71 % des
-  transferts, et H2 en coupe une partie : un porteur passif peut encore
-  passer sa copie en îlot, mais seulement sur un lien ouvert par un autre.
-  Cette part n'est pas mesurée. Si H2 revenait, il faudrait d'abord ajouter
-  au diagnostic un compteur des transferts d'îlot faits par un porteur
-  passif sur un lien qu'il a lui-même ouvert.
-- **Ce qu'elle pourrait gagner ailleurs** : c'est la seule idée avec un
-  levier énergie mesuré. 22 à 24 % des ouvertures de lien viennent de
-  porteurs passifs, dont moins de 5 % vers le destinataire, et les
-  connexions font 98,8 % de l'énergie algo. Borne haute : environ −20 %
-  d'énergie algo (≈ −8 mAh par téléphone). Le gain réel serait plus faible :
-  l'ouverture est facturée aux deux bouts, les liens ouverts par d'autres
-  restent, et les créneaux libérés seront repris par d'autres porteurs.
-  Critère possible : énergie algo à livraison égale (écart de livraison
-  ≥ −0,1 point).
-- **Coût et facturation** : rien de nouveau sur l'air ; moins de
-  `connection_setup_mah` facturés. **RAM** : aucune.
+  messages. Les liens que d'autres ouvrent vers lui restent utilisables
+  (îlots compris).
+- **Vise** : **E** d'abord, L en second.
+- **Effet attendu** :
+  - E : les porteurs passifs font 23,9 % / 22,1 % des ouvertures, dont
+    4,3 % / 4,5 % vers un destinataire. H2 supprime donc ~22,9 % / 21,1 %
+    des ouvertures, soit ~6,4 / 5,7 mAh de mise en connexion (§1.6) : borne
+    haute **−16 % / −15 %** d'énergie algo, plus un peu de tenue de liens.
+    Le gain réel sera plus faible : les créneaux libérés chez les pairs
+    seront repris par d'autres porteurs. Attendu **×0,82 à ×0,90** : au
+    bord du seuil de −10 %, d'où la nécessité de H5 si H2 ne suffit pas.
+  - L : les créneaux libérés (des deux côtés) servent le dernier saut des
+    autres porteurs : 0 à +2 points sur la part ≤ 2 min. En sens inverse,
+    un porteur passif ne fait plus d'îlot que sur les liens ouverts par
+    d'autres (part non mesurée).
+  - Livraison : sans effet attendu (une copie passive garde son îlot sur
+    les liens entrants et son destinataire en premier).
+- **Coût facturé** : rien de nouveau sur l'air ; moins de
+  `connection_setup_mah`. **RAM** : aucune.
 - **Oracle** : aucun. Le porteur ne lit que son propre tampon et l'identité
   annoncée de ses voisins, que `select_links` lit déjà par défaut pour
   servir les destinataires en premier.
 - **Référence** : T. Spyropoulos, K. Psounis, C. S. Raghavendra, *Spray and
-  Wait: An Efficient Routing Scheme for Intermittently Connected Mobile
-  Networks*, ACM WDTN 2005 (phase *wait* : une copie sans jeton ne va plus
-  qu'au destinataire).
+  Wait*, ACM WDTN 2005 (phase *wait*) ; règle `useful_links_only` de
+  `spray_wait_v2`.
 
 ### H3 — Réinjection plus tôt (`reinjection_schedule_s`)
 
-- **Paramètre** : existant, v1 = `(180.0, 360.0, 1200.0)`, v2 à tester :
-  `(90.0, 180.0, 600.0)` (variante du 22 nov.).
-- **Mécanisme** : la source rajoute des jetons à sa copie fantôme plus tôt
-  si aucun ACK n'est arrivé.
-- **Pourquoi elle ne peut pas passer** : les pertes ne viennent pas de
-  copies trop rares (porteurs par message livré : 14 en médiane, 45 au
-  p90), mais de destinataires qu'aucune copie n'approche (§1.3).
-- **Ce qu'elle pourrait gagner ailleurs** : la queue de latence. Au-delà de
-  10 min, il reste 4,1 % des messages (99,3 − 95,9 ; p90 370 à 424 s), et
-  des jetons rendus à 90 s et 180 s au lieu de 180 s et 360 s visent ces
-  messages lents. Sur la part ≤ 2 min, l'effet est faible : seul le palier
-  de 90 s tombe avant 2 min. Critère possible : part ≤ 10 min. Coût :
-  overhead en hausse (×1,10 dans l'ancien moteur), énergie presque
-  inchangée. **RAM** : aucune.
+- **Paramètre** : existant, v1 = `(180.0, 360.0, 1200.0)`, v2 =
+  **`(60.0, 120.0, 600.0)`** (au lieu de `(90.0, 180.0, 600.0)` le 30 nov.).
+- **Mécanisme** : la source d'un message sans ACK rajoute à sa copie
+  fantôme L0/2, puis L0, puis L0/2 jetons (plafonnés à `l_max`) aux trois
+  paliers, et repart en spray. Avec `(60, 120, 600)`, **deux** paliers
+  tombent avant 2 min, contre aucun en v1.
+- **Vise** : **L**.
+- **Effet attendu** :
+  - L : à 60 s, ~55 à 60 % des messages ne sont pas encore livrés (p50 de
+    la latence 101 / 112 s). Pour eux, la source relance ~3 puis ~6
+    chercheurs de plus, alors que la recherche (§1.4) dépend du nombre de
+    copies en circulation (14 en médiane). **+1 à +3 points** sur la part
+    ≤ 2 min, et une queue plus courte (p95, part ≤ 10 min). Dans l'ancien
+    moteur, `(60, 180, 600)` donnait +2,9 points de livraison sur chaque
+    graine.
+  - Overhead : ×1,05 à ×1,15 (×1,10 dans l'ancien moteur ; chaque copie de
+    spray en plus engendre aussi des îlots).
+  - E : ×1,00 à ×1,05 (plus de porteurs, donc plus d'ouvertures ; H2 en
+    rattrape une partie, puisque les copies nées de la réinjection
+    finissent passives).
+- **Coût facturé** : les copies en plus, comme en v1 (air, énergie tx/rx,
+  connexions). **RAM** : aucune (tampons bornés à 100 messages).
 - **Oracle** : aucun (l'ACK passe par le moteur, comme en v1).
 - **Référence** : réinjection de la spec TIDE
   (`docs/algorithmes/specs/TIDE.md` §2.5).
 
 ### H4 — Pas de budget de synchronisation (`max_syncs_per_minute`)
 
-- **Paramètre** : existant, v1 = `5`, v2 à tester : `None` (et `10` en
-  variante intermédiaire).
+- **Paramètre** : existant, v1 = `5`, v2 = `None` ; `10` en variante
+  intermédiaire (le verdict prend `10` si `None` seule casse un garde-fou
+  et `10` seule non).
 - **Mécanisme** : un porteur sert autant de pairs par minute que ses liens
-  et son budget d'antenne le permettent, îlots compris (`_sync_allowed`
-  est testé avant la branche îlot).
-- **Pourquoi elle ne peut pas passer** : même plafond. Le budget retarde
-  des copies, il n'empêche pas d'atteindre un destinataire joignable.
-- **Ce qu'elle pourrait gagner ailleurs** : 4,9 à 5,7 % des décisions sont
-  refusées par ce budget, soit 3,1 à 3,8 millions de refus par run, îlots
-  compris. Les lever accélère les îlots et la recherche. C'est l'idée la
-  plus susceptible de relever la part ≤ 2 min (53,2 %). Le budget ne réduit
-  plus l'énergie, puisque l'énergie vient des ouvertures de lien. Coût :
-  overhead en hausse (plus de copies, déjà 99 par livraison), sans doute
-  au-delà de +20 % avec `None` ; `10` est le compromis à mesurer. **RAM** :
-  plus de fenêtres `_syncs`, des tampons plus remplis mais bornés à 100.
+  et son budget d'antenne le permettent, îlots compris (`_sync_allowed` est
+  testé avant la branche îlot).
+- **Vise** : **L**.
+- **Effet attendu** :
+  - L : 4,9 à 5,7 % des décisions sont refusées par ce budget (3,1 à
+    3,8 millions par run, îlots compris). Les lever accélère les îlots et la
+    recherche : **+1 à +4 points** sur la part ≤ 2 min, l'idée la plus
+    directe pour L.
+  - Overhead : ×1,10 à ×1,30 (plus de copies, déjà 99 par livraison) ; c'est
+    le garde-fou à risque, d'où la variante `10`.
+  - E : ×1,00 à ×1,05 (les liens transportent plus, donc restent ouverts
+    plus longtemps, mais n'en ouvrent pas plus).
+- **Coût facturé** : les copies en plus, comme en v1. **RAM** : moins de
+  fenêtres `_syncs` avec `None` ; tampons bornés à 100.
 - **Oracle** : aucun.
 - **Référence** : propre au projet (budget K de la spec TIDE).
 
+### H5 — Plafond de liens composés (`dial_link_cap`), nouvelle
+
+- **Paramètre** : `dial_link_cap: Optional[int]`, v1 = `None` (seul le
+  plafond du moteur, `max_concurrent_links` = 6, s'applique), v2 = `3`.
+- **Mécanisme** : dans `select_links`, un porteur ne compose de nouveaux
+  liens vers des **non-destinataires** que tant qu'il tient moins de
+  `dial_link_cap` liens. Le nombre de liens tenus se déduit de ce que le
+  moteur lui passe : `max_concurrent_links` (reçu par `on_ble_config`)
+  moins les créneaux libres (`max_links`). Les destinataires de ses
+  messages restent composés en premier, sans plafond autre que celui du
+  moteur. Les liens que d'autres ouvrent vers lui restent acceptés jusqu'à
+  6. Les créneaux 4 à 6 restent ainsi libres pour les destinataires et pour
+  les liens entrants.
+- **Vise** : **E**.
+- **Effet attendu** :
+  - E : un téléphone tient ~3,4 liens en moyenne (§1.6), plus pendant sa
+    présence ; un plafond à 3 mord donc souvent. Il retire à la fois des
+    ouvertures (72 % de l'énergie de connexion) et des liens tenus (28 %).
+    Attendu **×0,70 à ×0,85** (estimation : la part des ouvertures faites
+    au-delà de 3 liens tenus n'est pas mesurée).
+  - L : **−4 à +1 point** sur la part ≤ 2 min. Moins de liens, c'est moins
+    d'occasions d'îlot (71 % des transferts) ; en sens inverse, les créneaux
+    réservés raccourcissent le dernier saut (p90 42 à 46 s, §1.4).
+  - Livraison : faible risque (20,9 porteurs par message livré), mais c'est
+    l'idée la plus exposée au garde-fou de −0,2 point.
+  - Le critère n'a pas de garde-fou de latence : si H5 est retenue sur E
+    avec une part ≤ 2 min en baisse, le verdict le rapporte en clair à
+    l'utilisateur (sans changer la règle).
+- **Coût facturé** : rien de nouveau ; moins d'ouvertures et de liens
+  tenus. **RAM** : un entier.
+- **Oracle** : aucun. Le porteur lit son propre nombre de liens (connu de
+  sa pile BLE) et le plafond de liens de sa pile ; les destinataires sont
+  reconnus dans les annonces, comme dans `select_links` par défaut.
+- **Référence** : propre au projet ; même famille que le plafond de liens
+  simultanés des piles BLE (`docs/radio/mesures.md`) et que la règle de
+  `spray_wait_v2` (réserver les créneaux aux liens utiles).
+
+### 2.6 Ablation
+
+Les quatre idées, chacune à sa valeur v2 (`defaults`) ou v1 :
+
+| Idée | Paramètre | v1 | v2 |
+|---|---|---|---|
+| H2 | `passive_dst_links_only` | `False` | `True` |
+| H3 | `reinjection_schedule_s` | `(180.0, 360.0, 1200.0)` | `(60.0, 120.0, 600.0)` |
+| H4 | `max_syncs_per_minute` | `5` | `None` (variante `10`) |
+| H5 | `dial_link_cap` | `None` | `3` |
+
+12 variantes × 4 graines = 48 runs : tout activé, v1, chaque idée seule
+(4), chaque idée retirée (4), H4 à `10` seule, tout activé avec H4 à `10`.
+
+Règle (script de verdict du plan, Task 5) :
+
+1. Contrôle : la ligne v1 redonne la baseline de réglage, graine par
+   graine. Sinon, rien n'est décidé.
+2. Niveau de H4 : `None`, sauf si `None` seule casse un garde-fou et que
+   `10` seule n'en casse aucun.
+3. On part de l'ensemble complet. Chaque idée y est jugée **par retrait** :
+   l'ensemble contre l'ensemble sans elle doit passer (L) ou (E). Une idée
+   qui échoue est retirée (la plus faible d'abord, en fraction du seuil
+   atteint), et on recommence.
+4. L'ensemble restant doit passer (L) ou (E) contre la v1 **et** les
+   garde-fous. Garde-fou cassé : on retire l'idée dont le retrait le
+   corrige le plus. Critère manqué : on retire la plus faible.
+5. Si une ligne nécessaire manque (sous-ensemble absent du sweep), le
+   script donne les variantes d'une confirmation (4 graines), et on rejuge
+   avec les deux CSV.
+
+Les lignes « seule » sont rapportées pour le diagnostic, sans décider.
+
 ## 3. Ce qui n'est pas proposé
 
-- **B1, B2 du 2 oct.** : rejetés par ablation (§1.7). Rien dans le nouveau
-  simulateur ne laisse penser que B1 (éviter les contacts denses) aide :
-  la foule est partout, la portée se réduit déjà d'elle-même. B2 visait des
-  copies d'îlot en trop ; avec un plafond de 0,7 point, il n'a rien à
-  gagner.
-- **Transitivité PRoPHET** : coût en O(N²) et tables plus grosses (RAM).
-- **Retoucher `l_max`, `ρ_ref`, `ρ_cible`** : les sprays ne font que 9 % des
-  transferts (§1.5).
-- **Corriger les oracles hérités de la v1** (vue à 2 sauts des îlots, lecture
-  gratuite de la batterie du contact, revue du 12 nov. §4.7) : ce serait une
-  autre v1, pas une optimisation. La v2 n'en ajoutait aucun et ne
-  s'appuyait pas davantage dessus.
+- **B1, B2 du 2 oct.** : rejetés par ablation (§1.7) ; ils visaient la
+  livraison ou des copies d'îlot en trop, sans levier mesuré sur la part
+  ≤ 2 min ni sur les ouvertures de lien.
+- **Transitivité PRoPHET** : coût en O(N²), tables plus grosses (RAM), et
+  elle ne vise que le choix du focus (20 % des transferts).
+- **Retoucher `l_max`, `ρ_ref`, `ρ_cible`** : plus de jetons dès la création
+  vise aussi la recherche, mais pour **tous** les messages, y compris les
+  53 % livrés en moins de 2 min ; H3 ne relance que les messages encore
+  sans ACK, pour moins d'overhead.
+- **Réserver un créneau aux destinataires** sans plafonner le reste : le
+  dernier saut est déjà proche de son minimum en médiane (13 à 14 s pour
+  12 s d'ouverture) ; H5 couvre le p90 en même temps que l'énergie.
+- **Délai d'inactivité ou mise en connexion plus courts** : réglages du
+  moteur (`BleConfig`), hors périmètre.
+- **Corriger les oracles hérités de la v1** (vue à 2 sauts des îlots,
+  lecture gratuite de la batterie du contact, revue du 12 nov. §4.7) : ce
+  serait une autre v1. La v2 n'en ajoute aucun et ne s'appuie pas davantage
+  dessus.
 
 ## 4. Résultat
 
-- **Aucune idée ne peut être retenue avec le critère actuel.** Le gain
-  maximal est de 0,70 à 0,75 point par graine (§1.2), et celui qu'un
-  routage peut aller chercher est d'environ 0,05 point (§1.3).
-  L'orchestrateur a confirmé le critère (l'utilisateur est informé et peut
-  encore changer d'avis). Le plan s'arrête donc à sa Task 0 : pas de
-  `tide_v2` dans le code, pas de sweep.
-- **Si l'utilisateur change de critère**, les candidats sont :
-  - pour la part ≤ 2 min : H4, en testant `max_syncs_per_minute=10` à côté
-    de `None` à cause du garde-fou d'overhead ;
-  - pour l'énergie algo à livraison égale : H2 ;
-  - pour la part ≤ 10 min : H3.
-  H1 reste écartée (seuil de la porte, voir §2). Le plan est déjà écrit
-  sans H1 : Task 2 supprimée, Task 3 (H2) autonome, sweep à 9 variantes.
-  Il donne le code, les tests et les commandes ; il resterait à réécrire la
-  règle de décision de la Task 5 selon le nouveau critère.
-- **Validation** : à adoption 0,5, `tide` v1 livre 98,97 % sur la graine 1,
-  soit 1,03 point de marge. Le réglage se fait sur le scénario à 0,25, où la
-  marge est sous 1 point : cela ne change pas la conclusion.
+### 4.1 Porte du 30 nov. (critère de livraison)
 
-## 5. Hors périmètre
+Aucune idée ne pouvait passer « +1 point de livraison » (§1.2) : le plan
+s'était arrêté à sa Task 0, sans code.
+
+### 4.2 Ablation (critère latence ou énergie)
+
+À remplir par la Task 5 du plan : tableau du script de verdict, idées
+retenues et rejetées, critère passé (L, E ou les deux), écarts rapportés
+(≤ 10 min, latence moyenne, p95, livraison) de chaque idée, même rejetée.
+
+### 4.3 Validation
+
+À remplir par la Task 7 : `tide_v2` contre la baseline v1 de validation,
+graine 42 à part ; « confirmé », « confirmé en signe » ou « non confirmé ».
+
+## 5. Limites (à reporter dans les faiblesses de la fiche)
+
+- **Découverte parfaite** (limite n° 2 de `docs/revue/2026-11-12-realisme.md`) :
+  H2 et H5 reconnaissent un destinataire parmi les voisins sans délai ni
+  coût, et H5 compte sur des créneaux libres qui se remplissent dès qu'il
+  apparaît. Comme pour `spray_wait_v2` et `dasfv_v2`, les gains mesurés sont
+  des bornes hautes.
+- **Énergie de connexion estimée** (`docs/energie/consommation.md`) : H2 et
+  H5 n'agissent que sur elle (mise en connexion à 14,5 mA pendant 12 s,
+  3 mA par lien en plus du premier). Leur gain hérite de ces estimations.
+- **Pas de garde-fou de latence** dans le critère : une idée retenue sur E
+  peut ralentir les livraisons ; le verdict le rapporte.
+
+## 6. Hors périmètre
 
 `network.py`, `SimulationConfig` et ses défauts, `TideRouting` et
 `TideGRouting` (aucune ligne, aucun défaut), les autres algorithmes.
 
-## 6. Run de diagnostic (fait)
+## 7. Run de diagnostic (fait, pas de nouveau run demandé)
 
-`diag_tide.py` rejoue `tide` v1 inchangé sur le scénario de réglage. Il
-construit la config comme les scripts (`build_config`, `run_config_kwargs`,
-`presets.mobility_factory`). Toutes les 10 s simulées, il relève les
-porteurs de chaque message ouvert, la présence du destinataire dans le
-voisinage d'un porteur, l'activité du destinataire, la part de relais et le
-nombre de voisins. Il compte aussi les décisions et les choix de
-`select_links`. Lancé par l'orchestrateur sur la VM, graines 1 et 2.
-Ses rapports sont identiques à la baseline ; ses résultats sont aux §1.3 à
-§1.5.
+`diag_tide.py` rejoue `tide` v1 inchangé sur le scénario de réglage.
+Toutes les 10 s simulées, il relève les porteurs de chaque message ouvert,
+la présence du destinataire dans le voisinage d'un porteur, l'activité du
+destinataire, la part de relais et le nombre de voisins. Il compte aussi les
+décisions et les choix de `select_links`. Lancé sur la VM, graines 1 et 2 ;
+rapports identiques à la baseline ; résultats aux §1.3 à §1.6.
+
+Pas de second run de diagnostic : la répartition ouverture / tenue de
+l'énergie et le nombre moyen de liens tenus se déduisent du premier (§1.6),
+et l'ablation mesure directement ce qu'un diagnostic aurait estimé (part
+des îlots faits par les porteurs passifs, ouvertures au-delà de 3 liens).
