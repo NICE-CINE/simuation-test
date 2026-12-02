@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import sweep_routing  # noqa: E402
 from test_routing_horizon import _Node, _settle, _tick  # noqa: E402
 
-ALL_OFF = {"announce_load_share": None}
+ALL_OFF = {"announce_load_share": None, "fair_truncation": False}
 
 
 def _small_config():
@@ -92,3 +92,26 @@ def test_retention_follows_the_senders_own_period(share, kept):
     assert (3 in algo._dist[2]) is kept
     _settle(algo, links, start=last + 26, until=last + 41, lost={(1, 2)})
     assert 3 not in algo._dist[2]
+
+
+def _two_hubs(algo, leaves=10):
+    # Hubs 1 and 2 both linked to leaves 3..leaves+2.
+    nodes = {i: _Node(i, x=float(i)) for i in range(1, leaves + 3)}
+    leaf_ids = range(3, leaves + 3)
+    links = {h: [nodes[i] for i in leaf_ids] for h in (1, 2)}
+    links.update({i: [nodes[1], nodes[2]] for i in leaf_ids})
+    algo.on_simulation_start(nodes)
+    return nodes, links
+
+
+@pytest.mark.parametrize("fair", [False, True])
+def test_truncation_keeps_hop_order_and_fair_mode_spreads_the_cut(fair):
+    algo = HorizonV2Routing(**{**ALL_OFF, "fair_truncation": fair}, announce_entry_bytes=9, max_announce_bytes=45)
+    nodes, links = _two_hubs(algo)
+    _settle(algo, links)
+    for h in (1, 2):
+        assert algo._vectors[h][h] == (0, h)
+        assert all(hops == 1 for dst, (hops, _) in algo._vectors[h].items() if dst != h)
+    kept = (set(algo._vectors[1]) | set(algo._vectors[2])) - {1, 2}
+    # By id, both hubs keep leaves 3-6; hashed per announcer, they keep different ones.
+    assert (len(kept) > 4) is fair
