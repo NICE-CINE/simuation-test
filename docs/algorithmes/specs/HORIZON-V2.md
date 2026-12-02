@@ -20,6 +20,8 @@ Sur le scénario de réglage, `horizon` livre 99,2 % des messages : le critère 
 
 Une copie « peut se répandre » (`_spreadable`) si elle a plus d'un jeton, si `hops < ttl_hops - horizon_hops` (ou pas de `ttl_hops`) et si elle n'a pas de prochain saut de tirage (sinon `decide` ne l'envoie qu'à lui). `decide` n'est pas surchargé : un lien ouvert par l'autre bout sert comme en v1. Aucun octet facturé en plus ; moins de connexions.
 
+Ce que la règle abandonne : une copie à un jeton peut encore, dans `decide` de `fresh_spray`, passer à un voisin qui a vu la destination (`met_dst`), à un voisin plus frais (focus) ou à une borne. Un porteur en attente ne compose donc plus à l'aveugle vers ces contacts ; ces transferts n'ont plus lieu que sur les liens ouverts par les autres. On ne filtre pas sur `met_dst` : qui a vu la destination n'est connu qu'une fois connecté (table facturée par connexion, `connection_table_bytes`), le lire avant serait un oracle. La règle supprime donc des liens inutiles et aussi des liens qui auraient pu servir ; elle gagne quand même (§5). Un émetteur borne n'est pas filtré (pas de batterie à économiser) ; les scénarios de réglage et de validation n'ont pas de balise, les résultats mesurés n'en dépendent pas.
+
 ---
 
 ## 3. Paramètres
@@ -37,7 +39,7 @@ Ce que `horizon` ne modélise pas (`HORIZON.md` §7), plus :
 
 - **Découverte parfaite des voisins.** Le gain de `useful_links_only` suppose que le moteur donne à chaque téléphone tous ses voisins à portée à chaque tick et que la destination s'y reconnaît sans délai (limite n° 2 de `docs/revue/2026-11-12-realisme.md`) : borne haute.
 - **Oracle hérité de la v1.** `_next_hop` départage à égalité de sauts par la distance réelle (`node.position`), présentée comme un RSSI sans le bruit ni le fading d'un vrai RSSI (spec de design §2.4). La v2 ne le change pas.
-- Les balises ne sont pas traitées à part : un porteur en attente ne compose plus vers une balise (le scénario n'en a pas).
+- Effet sur les balises non mesuré : elles sont exclues du filtre (elles gardent le choix de liens de `horizon`), mais aucun scénario n'en a.
 
 ---
 
@@ -54,5 +56,7 @@ Ablation, scénario de réglage (`archives/2026-12-02_14-29-42_sweep_horizon_v2.
 | Overhead | 184,72 | 154,13 |
 | Énergie algo (mAh/tél.) | 43,01 | 31,24 (×0,73) |
 | dont connexions | 39,06 | 27,45 |
+
+Points d'attention : la purge par acks est plus lente (moins de connexions, donc des acks qui circulent moins vite) ; `buffer_eviction_count` passe de 169 / 446 / 91 / 137 (v1, graines 1 à 4) à 4 / 26 / 0 / 18 avec `useful_links_only`.
 
 Validation (adoption 0,5, graines 42 1 2 3) : à venir.

@@ -12,7 +12,14 @@ inchanges) avec une seule regle de plus, retenue par l'ablation :
    porteur dont **aucune** copie ne peut plus se repandre (un jeton ou
    moins, ou dans la reserve de sauts `hops >= ttl_hops - horizon_hops`, et
    pas de prochain saut de tirage) ne compose plus que vers les
-   destinations de ses copies et leurs prochains sauts de tirage. Des qu'une
+   destinations de ses copies et leurs prochains sauts de tirage. Les liens ecartes ne
+   sont pas tous inutiles : une copie a un jeton pourrait encore passer a un
+   voisin qui a vu la destination (`met_dst`), a un voisin plus frais
+   (focus) ou a une borne, mais on ne sait pas avant la connexion qui est
+   ce voisin (sa table n'est lue, et facturee, qu'une fois connecte) :
+   filtrer dessus serait un oracle. La regle abandonne donc aussi ces
+   liens composes a l'aveugle, et gagne quand meme (voir Forces). Les bornes
+   ne sont pas filtrees (pas de batterie a economiser). Des qu'une
    copie peut se repandre, le choix des liens est celui de `horizon`.
    `useful_links_only=False` redonne exactement `horizon`. C'est l'idee de
    `spray_wait_v2`, transposee.
@@ -64,8 +71,12 @@ Scenario de reglage (4 000 festivaliers dont 1 000 avec l'appli, graines
 - Energie de connexion estimee, pas mesuree (`docs/energie/consommation.md`) :
   elle fait 28 des 31 mAh restants et porte tout le gain d'energie.
 - Un porteur en attente ne compose plus vers un voisin qui a vu le
-  destinataire (replique `met_dst`) ni vers une balise ; le garde-fou de
-  livraison tient (+0,14 point), mais le scenario n'a pas de balise.
+  destinataire (replique `met_dst`) ni vers un voisin plus frais : ces
+  transferts n'ont plus lieu que sur les liens ouverts par les autres. Le
+  garde-fou de livraison tient (+0,14 point). Les balises sont exclues du
+  filtre, mais le scenario n'en a pas : non mesure avec balises.
+- Purge par acks plus lente : moins de connexions, donc des acks qui
+  circulent moins vite (evictions : voir la spec).
 - Herite de `horizon` : cout des annonces, reserve de sauts qui bride le
   spray, `_next_hop` qui departage a distance egale avec `node.position`
   (un RSSI sans bruit, oracle de la v1).
