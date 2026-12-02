@@ -104,7 +104,7 @@ balayages).
 
 Options disponibles :
 - `--routing` : `epidemic` (defaut), `spray_wait`, `spray_wait_v2`, `prophet`,
-  `beacon_priority`, `dasfv`, `dasfv_v2`, `gossip_a`, `bubble_f`, `managed_flood`, `tide`, `tide_g`, `tide_g2`, `fresh_spray`, `geo_spray_focus`, `eco_sf`, `band_fanout`, `bitchat` ou `horizon` (un seul choix a la fois, pas de `|`).
+  `beacon_priority`, `dasfv`, `dasfv_v2`, `gossip_a`, `gossip_a_v2`, `gossip_a_v2_eco`, `bubble_f`, `managed_flood`, `tide`, `tide_g`, `tide_g2`, `fresh_spray`, `geo_spray_focus`, `eco_sf`, `band_fanout`, `bitchat` ou `horizon` (un seul choix a la fois, pas de `|`).
   `band_fanout` n'a pas d'option dediee : `main.py` le lance avec ses
   defauts (`fanout=3`, `max_hops=4`, bande 40-60 %, purge activee) et
   `--seed` pour le tirage des relais ; pour faire varier ses parametres,
@@ -217,7 +217,7 @@ pour `compare_algorithms.py`, qui sinon tourne sans bornes). Module :
         [--no-gps-noise] [--max-links 4] [--set traffic.message_ttl_s=900 ...]
 
 Lance automatiquement la matrice {epidemic, spray_wait, spray_wait_v2, prophet,
-beacon_priority, dasfv, dasfv_v2, gossip_a, bubble_f, managed_flood, tide, tide_g, tide_g2, fresh_spray, geo_spray_focus, eco_sf, band_fanout, bitchat, horizon} sans bornes (avec `--with-beacons` : x {avec `--beacon-count` (defaut 6)/sans bornes}) avec le meme seed pour chaque run
+beacon_priority, dasfv, dasfv_v2, gossip_a, gossip_a_v2, gossip_a_v2_eco, bubble_f, managed_flood, tide, tide_g, tide_g2, fresh_spray, geo_spray_focus, eco_sf, band_fanout, bitchat, horizon} sans bornes (avec `--with-beacons` : x {avec `--beacon-count` (defaut 6)/sans bornes}) avec le meme seed pour chaque run
 (comparabilite equitable) et affiche un tableau comparatif
 (taux de livraison, latence, sauts, overhead, energie, drops).
 
@@ -701,6 +701,17 @@ un fichier par algorithme dans `docs/algorithmes/specs/`.
   repliques d'abord » (hook `RoutingAlgorithm.choose_eviction`). Les
   interrupteurs `adaptive`, `suppression` et `replicated_first_eviction`
   servent aux ablations.
+- `gossip_a_v2` et `gossip_a_v2_eco` (`routing/gossip_a_v2.py`) — sous-classes
+  de GOSSIP-A qui changent le choix des liens (`select_links`) : places de
+  lien reservees aux destinataires des messages propres
+  (`reserved_dst_slots`) et, pour l'eco, voisins classes par anciennete du
+  dernier lien (`link_choice="least_recent"`). `gossip_a_v2` (orientee
+  latence : 1 place reservee) gagne 5,57 points en 2 min au scenario de
+  reglage ; `gossip_a_v2_eco` (orientee energie : 3 places + anciennete)
+  divise l'energie algo par 1,6 (x0,64). Chaque regle est un parametre du
+  constructeur ; a sa valeur v1 les deux redonnent `gossip_a` exactement
+  (`docs/algorithmes/gossip_a_v2.md`). Leur enregistrement ajoute deux runs
+  par graine a la comparaison par defaut.
 - `bubble_f` (`routing/bubble_f.py`) — BUBBLE-F, routage social inspire de
   BUBBLE Rap : communautes amorcees par le graphe d'amis (QR) partage de la
   simulation (`SimulationConfig.social` : groupes de 2 a 8, 20 % sans ami
