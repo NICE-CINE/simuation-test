@@ -13,8 +13,8 @@ from festival_ble_sim.simulation import run_simulation
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import sweep_routing  # noqa: E402
 
-V1 = dict(reinjection_schedule_s=(180.0, 360.0, 1200.0), max_syncs_per_minute=5)
-V2_VALUES = dict(reinjection_schedule_s=(60.0, 120.0, 600.0), max_syncs_per_minute=None)
+V1 = dict(reinjection_schedule_s=(180.0, 360.0, 1200.0), max_syncs_per_minute=5, passive_dst_links_only=False)
+V2_VALUES = dict(reinjection_schedule_s=(60.0, 120.0, 600.0), max_syncs_per_minute=None, passive_dst_links_only=True)
 
 
 def _node(node_id, x=0.0):
@@ -60,3 +60,33 @@ def test_v2_has_no_sync_budget_and_v1_keeps_its_own():
     assert TideV2Routing()._max_syncs is None
     assert TideRouting()._max_syncs == 5
     assert TideRouting()._reinjection_schedule[0][0] == 180.0
+
+
+def test_passive_holder_only_dials_its_destinations():
+    s, near, d = _node(1, x=0.0), _node(2, x=1.0), _node(99, x=10.0)
+    algo = TideV2Routing(seed=0)
+    algo.on_simulation_start({n.id: n for n in (s, near, d)})
+    algo.on_tick(700.0, {1: [near, d], 2: [s], 99: [s]})
+    msg = _msg()
+    msg.routing_state.update(tokens=0, l0=4, reinjections=3)
+    s.store_message(msg)
+    assert algo.select_links(s, [near, d], 6) == [d]
+    assert algo.select_links(s, [near], 6) == []
+    msg.routing_state["tokens"] = 1
+    assert algo.select_links(s, [near], 6) == [near]
+    off = TideV2Routing(seed=0, passive_dst_links_only=False)
+    msg.routing_state["tokens"] = 0
+    assert off.select_links(s, [near], 6) == [near]
+
+
+def test_source_copy_due_for_reinjection_is_not_passive():
+    s, near = _node(1), _node(2, x=1.0)
+    algo = TideV2Routing(seed=0)
+    algo.on_simulation_start({1: s, 2: near})
+    msg = _msg()
+    msg.routing_state.update(tokens=0, l0=4, reinjections=0)
+    s.store_message(msg)
+    algo.on_tick(50.0, {1: [near], 2: [s]})
+    assert algo.select_links(s, [near], 6) == []
+    algo.on_tick(65.0, {1: [near], 2: [s]})
+    assert algo.select_links(s, [near], 6) == [near]
