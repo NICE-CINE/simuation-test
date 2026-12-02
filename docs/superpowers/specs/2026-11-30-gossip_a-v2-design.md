@@ -54,6 +54,15 @@ contre la v1 :
   = v1, chaque idée seule, chaque idée retirée). Une idée qui ne passe pas
   est **retirée du code**.
 - La graine 42 ne sert jamais au réglage, seulement à la validation (§2).
+- **Alerte latence** (décision de l'orchestrateur, 2 déc., identique pour
+  les trois algos) : si l'ensemble retenu ne passe que sur (E) et que la
+  part ≤ 2 min moyenne baisse de plus de 2 points contre la v1, ou que la
+  latence p95 moyenne augmente de plus de 20 %, le script de verdict
+  affiche `ALERTE LATENCE`, à l'ablation comme à la validation. On
+  s'arrête avant de passer l'ensemble en défauts : l'orchestrateur rapporte
+  à l'utilisateur, qui décide. À la validation, on rapporte aussi L quand
+  l'ensemble a été retenu sur E. B4 à la valeur 3 est le cas à risque
+  (moins de liens, donc propagation plus lente).
 
 Premier critère (30 nov., abandonné pour cet algo) : +1 point de
 `delivery_ratio` en moyenne et sur chaque graine, garde-fous `overhead` et
@@ -341,10 +350,10 @@ L = part ≤ 2 min, E = énergie algo. Effets attendus estimés depuis §3.2 et
 | Idée | Vise | Effet attendu | Décision |
 |---|---|---|---|
 | A — `c`, `k_flood`, `k_sup` | aucun | Relevés : copies et évictions en plus, L à peine (le goulot est le dernier saut). Baissés : overhead en moins, mais E ≈ ×1,00 (les liens s'ouvrent tant que le tampon n'est pas vide, §3.6) et L en baisse. | **écartée** (ne vise ni L ni E ; pas de phase A) |
-| B1 — `link_choice` | les deux, faible | Seule : nombre d'ouvertures inchangé (93 voisins, il y a toujours un candidat), E ≈ ×1,00 ; les 23 % de rappels d'un pair déjà relié deviennent des pairs neufs, L de 0 à +1 point. Avec B4, chaque place rare va à un pair qui a quelque chose de neuf : complément pour la livraison et L. | **testée**, complément de B4 |
+| B1 — `link_choice` | les deux, faible | Seule : nombre d'ouvertures inchangé (93 voisins, il y a toujours un candidat), E ≈ ×1,00, voire en hausse (les pairs jamais reliés sont souvent plus loin : liens plus courts, plus d'ouvertures et de renvois) ; les 23 % de rappels d'un pair déjà relié deviennent des pairs neufs, L de 0 à +1 point. Seule, elle ne peut atteindre aucun seuil ; sa seule justification est de compléter B4 (chaque place rare va à un pair qui a quelque chose de neuf), ce que vérifie la règle de retrait. | **testée**, complément de B4 |
 | B2 — `source_custody` | livraison seule | ≤ 0,42 point de livraison, rien sur L ni E | **écartée** |
 | B3 — `quiet_links` | E | Ne joue que sur 1,8 à 2,0 % des appels à `select_links` : au plus ~2 % des ouvertures, soit ~−1,3 % d'énergie algo (2 % × 65 %) | **écartée** (ne peut pas atteindre −10 %) |
-| B4 — `reserved_dst_slots` | **les deux** | Valeur 3 : plafond souple de ~3 liens tenus au lieu de ~6, E ×0,5 à ×0,7 ; places libres chez les destinations, L de +4 à +7 points si le dernier saut raccourcit de 20 à 30 s. Valeur 1 : E ×0,85 à ×0,95, L +1 à +3 points. | **testée, à deux valeurs** (3 par défaut, 1 en repli) |
+| B4 — `reserved_dst_slots` | **les deux** | Valeur 3 : plafond souple de ~3 liens tenus au lieu de ~6, E ×0,5 à ×0,7 ; places libres chez les destinations, L de +1 à +5 points (incertain : la réserve ne sert qu'aux sources, adressage anonyme de GOSSIP-A ; pour les relais seul joue le plafond). Valeur 1 : E ×0,85 à ×0,95, L 0 à +2 points. Risque : L en baisse si la propagation ralentit (alerte latence, §1). | **testée, à deux valeurs** (3 par défaut, 1 en repli) |
 | C — `purge_token_ttl` | aucun (temps de calcul) | Livraison, L et E inchangés ; utile seulement à l'adoption 0,5, que la validation de `gossip_a_v2` n'utilise plus (§2) | **écartée** (reste une piste, §6) |
 | N1 — liens seulement avec une copie fraîche (nouvelle, 2 déc.) | E | De l'ordre de 13 à 25 copies reçues par téléphone et par minute (overhead 474 sur ~1 900 messages livrés et ~1 600 réponses, sur 67 min de présence) : un téléphone a presque toujours une copie de moins de 60 s, la règle ne jouerait presque jamais, sauf à une fenêtre de quelques secondes où elle redevient B3 | **écartée** |
 | N2 — fermer un lien pour la destination (nouvelle, 2 déc.) | L | Libérerait une place dès qu'un porteur entend la destination ; mais un algorithme ne ferme pas de connexion, c'est le moteur (`network._update_connections`) | **écartée** (hors périmètre : `network.py`) |
@@ -386,19 +395,27 @@ fiche.
   INFOCOM 2002 ; Ni et al., *The Broadcast Storm Problem*, MobiCom 1999.
 - **Paramètres** : `c` (v1 4.0), `k_flood` (v1 2), `k_sup` (v1 3).
 
-### B1 — Choix des liens par ancienneté du dernier échange
+### B1 — Choix des liens par ancienneté de la dernière ouverture de lien
 
 > **2 déc. : testée, en complément de B4** (§5.0). Seule, elle ne change
 > pas le nombre de liens tenus, donc presque pas l'énergie. Avec B4, il ne
 > reste que ~3 places par téléphone : les donner à des pairs pas reliés
 > depuis 10 min plutôt qu'aux mêmes voisins proches doit compenser une
 > partie de la propagation perdue. Elle est gardée seulement si elle passe
-> la règle de retrait (plan, Task 6).
+> la règle de retrait (plan, Task 6). Le code retient l'heure de la
+> dernière **ouverture** d'un lien avec chaque pair (pas du dernier
+> échange de données).
+>
+> **Risque sur l'énergie** : les pairs jamais reliés sont souvent plus
+> loin que les voisins proches déjà reliés. Les liens qu'elle choisit
+> durent donc moins (sortie de portée), ce qui fait plus d'ouvertures, et
+> coûtent plus de renvois (terme de signal faible). Seule, elle ne peut
+> atteindre ni le seuil L ni le seuil E.
 
 - **Mécanisme** : `select_links` garde les destinations en tête, puis range
-  les autres voisins du jamais relié (ou relié il y a plus de
-  `link_memory_s`) au plus récemment relié, la distance départageant les
-  ex aequo. C'est le terme « nouveauté » du §6.1 de la spec d'origine.
+  les autres voisins du jamais relié (ou dont le dernier lien a été ouvert
+  il y a plus de `link_memory_s`) au plus récemment relié, la distance
+  départageant les ex aequo. C'est le terme « nouveauté » du §6.1 de la spec d'origine.
 - **Après diagnostic** : la prémisse « les liens vont aux amis » est
   réfutée (5 %). En revanche, 23 % des ouvertures rappellent un pair relié
   il y a moins de 5 min et 27 % ne transmettent aucune copie (elles
@@ -461,11 +478,21 @@ fiche.
 
 - **Mécanisme** : `select_links` reçoit `max_links` = places libres du
   téléphone (6 moins ses liens tenus ou en établissement). Il passe
-  d'abord toutes les destinations des messages qu'il porte, puis au plus
-  `max_links − reserved_dst_slots` autres voisins, les plus proches
-  d'abord. Un téléphone qui tient déjà `6 − reserved_dst_slots` liens
-  n'appelle donc plus que des destinations. Avec `reserved_dst_slots = 3`,
-  il garde au moins 3 places pour elles.
+  d'abord les destinations des messages **dont il est la source**
+  (`m.src_id == sender.id`), puis au plus `max_links − reserved_dst_slots`
+  autres voisins, les plus proches d'abord. Un téléphone qui tient déjà
+  `6 − reserved_dst_slots` liens n'appelle donc plus que ses propres
+  destinations. Avec `reserved_dst_slots = 3`, il garde au moins 3 places
+  pour elles.
+- **Adressage anonyme** (décision de l'orchestrateur, 2 déc.) : dans
+  GOSSIP-A, un relais ne voit qu'une étiquette HMAC et ne connaît pas le
+  destinataire (`docs/algorithmes/specs/GOSSIP-A.md` §2.2-2.3, §6.1). Pour
+  une copie relayée, seul le plafond s'applique : aucune place n'est
+  réservée à sa destination. Celle-ci garde le « destinations d'abord »
+  de la `select_links` de base, mais à l'intérieur des places plafonnées.
+  C'est une limite héritée de la v1 (qui utilise cette `select_links` sans
+  modéliser les étiquettes), que B4 n'étend pas. La partie E de B4 est
+  intacte.
 - **Plafond souple** : la règle ne vaut que pour les liens qu'un téléphone
   ouvre lui-même. Un voisin qui tient moins de 3 liens peut encore
   l'appeler, jusqu'aux 6 places. Comme tous les téléphones suivent la même
@@ -485,9 +512,14 @@ fiche.
   destination ou chez le porteur, la réserve le raccourcit de 20 à 30 s.
   Entre 2 et 5 min, la distribution des latences compte en moyenne
   ~0,23 point de messages par seconde (50,8 % des livrés à 120 s, 93,0 %
-  à 300 s, graine 1) : soit **+4 à +7 points** en ≤ 2 min pour la valeur
-  3, +1 à +3 pour la valeur 1. Hypothèse non mesurée : le diagnostic n'a pas séparé l'attente de
-  place du reste du dernier saut.
+  à 300 s, graine 1) : soit +4 à +7 points en ≤ 2 min pour la valeur 3 si
+  toute place libérée servait la livraison. Mais la réserve ne sert
+  qu'aux sources (adressage anonyme ci-dessus) ; pour un relais qui entend
+  la destination, seule joue la place libérée par le plafond, chez lui et
+  chez elle. Estimation revue : **+1 à +5 points** pour la valeur 3, 0 à
+  +2 pour la valeur 1, et possiblement négatif si la propagation ralentit
+  (risques ci-dessous ; alerte latence, §1). Hypothèse non mesurée : le
+  diagnostic n'a pas séparé l'attente de place du reste du dernier saut.
 - **Risques** :
   - Propagation plus lente : moins de liens par porteur, et la source
     n'inonde (`hops < K_FLOOD`) que vers ses liens. Cela peut annuler le
@@ -496,11 +528,17 @@ fiche.
     site. D'où la valeur 1 en repli, et B1 en complément.
   - Découverte parfaite du simulateur (§5.0) : une place réservée ne sert
     que si la destination est reconnue parmi les voisins.
+  - Énergie gagnée, latence perdue : si B4(3) passe sur E en faisant
+    baisser la part ≤ 2 min, l'alerte latence (§1) arrête le passage en
+    défauts.
 - **Coût facturé** : aucun octet nouveau. **RAM** : aucune (moins de liens,
   donc moins de sessions et de tirages refusés en mémoire). **Oracle** :
-  aucun. Il lit les destinations de son propre tampon, les identifiants
-  des voisins (comme la `select_links` de la base) et son propre nombre de
-  places libres.
+  aucun de plus que la v1. Les places réservées ne vont qu'aux
+  destinations de ses propres messages, qu'une source connaît ; il lit
+  aussi les identifiants des voisins (comme la `select_links` de la base)
+  et son propre nombre de places libres. La priorité donnée aux
+  destinations des copies relayées est celle de la base, héritée de la v1
+  (un relais réel ne les connaît pas) : limite signalée, pas étendue.
 - **Références** : propre au projet (`BleConfig.max_concurrent_links`) ;
   même levier que `spray_wait_v2` (`useful_links_only`, énergie algo
   ×0,26), qui coupe les liens vers les non-destinations quand ils ne
