@@ -15,8 +15,8 @@ class GossipAV2Routing(GossipARouting):
     # passes the run seed to a constructor whose signature names it.
     def __init__(
         self,
-        reserved_dst_slots: int = 3,
-        link_choice: str = "least_recent",
+        reserved_dst_slots: int = 1,
+        link_choice: str = "nearest",
         link_memory_s: float = 600.0,
         seed: Optional[int] = 0,
         **kwargs,
@@ -87,3 +87,15 @@ class GossipAV2Routing(GossipARouting):
                 self._linked.setdefault(sender.id, {})[n.id] = now
                 self._linked.setdefault(n.id, {})[sender.id] = now
         return chosen
+
+
+class GossipAV2EcoRouting(GossipAV2Routing):
+    # Energy-oriented defaults; seed stays named for sweep_routing.py.
+    def __init__(
+        self,
+        reserved_dst_slots: int = 3,
+        link_choice: str = "least_recent",
+        seed: Optional[int] = 0,
+        **kwargs,
+    ) -> None:
+        super().__init__(reserved_dst_slots=reserved_dst_slots, link_choice=link_choice, seed=seed, **kwargs)

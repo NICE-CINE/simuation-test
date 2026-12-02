@@ -9,7 +9,7 @@ from festival_ble_sim.models import Message, Position
 from festival_ble_sim.nodes import BaseNode
 from festival_ble_sim.routing.base import RoutingAlgorithm
 from festival_ble_sim.routing.gossip_a import GossipARouting
-from festival_ble_sim.routing.gossip_a_v2 import GossipAV2Routing
+from festival_ble_sim.routing.gossip_a_v2 import GossipAV2EcoRouting, GossipAV2Routing
 from festival_ble_sim.routing.registry import build_routing
 from festival_ble_sim.simulation import run_simulation
 
@@ -36,17 +36,26 @@ def _report(algo):
 def test_all_ideas_off_reproduces_gossip_a():
     v1 = _report(GossipARouting(seed=11))
     assert v1["buffer_eviction_count"] > 0
-    assert _report(GossipAV2Routing(seed=11, **V1_KWARGS)) == v1
+    for cls in (GossipAV2Routing, GossipAV2EcoRouting):
+        assert _report(cls(seed=11, **V1_KWARGS)) == v1
 
 
-def test_registered_and_seeded_like_gossip_a():
-    algo = build_routing("gossip_a_v2", 3)
-    assert isinstance(algo, GossipAV2Routing)
+def test_defaults_of_the_two_versions():
+    v2, eco = GossipAV2Routing(), GossipAV2EcoRouting()
+    assert (v2._reserved_dst_slots, v2._link_choice) == (1, "nearest")
+    assert (eco._reserved_dst_slots, eco._link_choice) == (3, "least_recent")
+
+
+@pytest.mark.parametrize("name,cls", [("gossip_a_v2", GossipAV2Routing), ("gossip_a_v2_eco", GossipAV2EcoRouting)])
+def test_registered_and_seeded_like_gossip_a(name, cls):
+    algo = build_routing(name, 3)
+    assert isinstance(algo, cls)
     assert algo._rng.random() == random.Random(3).random()
 
 
-def test_sweep_routing_passes_the_run_seed():
-    algo = sweep_routing.build_variant("gossip_a_v2", "c=5.0", seed=3)
+@pytest.mark.parametrize("name", ["gossip_a_v2", "gossip_a_v2_eco"])
+def test_sweep_routing_passes_the_run_seed(name):
+    algo = sweep_routing.build_variant(name, "c=5.0", seed=3)
     assert algo._c == 5.0
     assert algo._rng.random() == random.Random(3).random()
 
