@@ -1,7 +1,12 @@
 from __future__ import annotations
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, TYPE_CHECKING
 from ..config import BleConfig
+from ..models import Message
+from .fresh_spray import _TOKENS
 from .horizon import HorizonRouting
+
+if TYPE_CHECKING:
+    from ..nodes import BaseNode
 
 _PERIOD_BYTES = 2
 # A vector is kept 3 sender periods: past 30 s (90 s kept) it would outlive
@@ -22,6 +27,7 @@ class HorizonV2Routing(HorizonRouting):
         self,
         announce_load_share: Optional[float] = None,
         fair_truncation: bool = False,
+        useful_links_only: bool = False,
         **horizon_kwargs,
     ) -> None:
         if announce_load_share is not None and announce_load_share <= 0:
@@ -31,6 +37,7 @@ class HorizonV2Routing(HorizonRouting):
         self._rate = BleConfig().transfer_rate_bytes_per_s
         self._periods: Dict[int, float] = {}
         self._fair = fair_truncation
+        self._useful_links_only = useful_links_only
 
     def on_ble_config(self, ble_config: BleConfig) -> None:
         super().on_ble_config(ble_config)
@@ -85,3 +92,23 @@ class HorizonV2Routing(HorizonRouting):
                     # shifting the stamp keeps them periods_kept sender periods.
                     ttl = periods_kept * self._periods.get(sender_id, self._period)
                     heard[sender_id] = (entry[0], now + ttl - self._entry_ttl)
+
+    def _spreadable(self, message: Message, holder: "BaseNode") -> bool:
+        # What HorizonRouting.decide may still hand to any contact: spare
+        # tokens, outside the hop reserve, and no pull next hop (a copy that
+        # has one only goes to it).
+        return (
+            message.routing_state.get(_TOKENS, self._initial_tokens) > 1
+            and (message.ttl_hops is None or message.hops < message.ttl_hops - self._horizon)
+            and self._pull_target(message, holder) is None
+        )
+
+    def select_links(self, sender: "BaseNode", neighbors: List["BaseNode"], max_links: int) -> List["BaseNode"]:
+        if self._useful_links_only and not any(self._spreadable(m, sender) for m in sender.buffer.values()):
+            # Every copy waits for its destination or a pull next hop: a link
+            # to anyone else costs a 12 s setup on both ends and holds a slot
+            # on each (spray_wait_v2's useful_links_only).
+            useful = {m.dst_id for m in sender.buffer.values()}
+            useful.update(self._pull_target(m, sender) for m in sender.buffer.values())
+            neighbors = [n for n in neighbors if n.id in useful]
+        return super().select_links(sender, neighbors, max_links)

@@ -11,9 +11,10 @@ from festival_ble_sim.simulation import run_simulation
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import sweep_routing  # noqa: E402
-from test_routing_horizon import _Node, _settle, _tick  # noqa: E402
+from test_routing_horizon import _Node, _line, _msg, _settle, _tick  # noqa: E402
 
-ALL_OFF = {"announce_load_share": None, "fair_truncation": False}
+ALL_OFF = {"announce_load_share": None, "fair_truncation": False, "useful_links_only": False}
+ALL_ON = {"announce_load_share": 0.1, "fair_truncation": True, "useful_links_only": True}
 
 
 def _small_config():
@@ -115,3 +116,45 @@ def test_truncation_keeps_hop_order_and_fair_mode_spreads_the_cut(fair):
     kept = (set(algo._vectors[1]) | set(algo._vectors[2])) - {1, 2}
     # By id, both hubs keep leaves 3-6; hashed per announcer, they keep different ones.
     assert (len(kept) > 4) is fair
+
+
+def _ids(nodes):
+    return [n.id for n in nodes]
+
+
+@pytest.mark.parametrize("hops, tokens, expected", [
+    (0, 4, [6, 2]),  # a copy that can still spray: anyone may take a replica
+    (0, 1, []),      # last token: only its destination or a pull next hop
+    (3, 4, []),      # inside the hop reserve (8 - horizon_hops): no more spray
+])
+def test_useful_links_only_drops_links_a_waiting_holder_cannot_use(hops, tokens, expected):
+    algo = HorizonV2Routing(**{**ALL_OFF, "useful_links_only": True})
+    nodes, links = _line(algo)
+    nodes[1].buffer[1] = _msg(hops=hops, tokens=tokens)
+    assert _ids(algo.select_links(nodes[1], [nodes[6], nodes[2]], 2)) == expected
+    v1 = HorizonV2Routing(**ALL_OFF)
+    v1.on_simulation_start(nodes)
+    assert _ids(v1.select_links(nodes[1], [nodes[6], nodes[2]], 2)) == [6, 2]
+
+
+def test_useful_links_only_still_dials_destinations_and_pull_next_hops():
+    algo = HorizonV2Routing(**{**ALL_OFF, "useful_links_only": True})
+    nodes, links = _line(algo)
+    nodes[1].buffer[1] = _msg(tokens=1)
+    assert _ids(algo.select_links(nodes[1], [nodes[6], nodes[5]], 2)) == [5]
+    _settle(algo, links)
+    assert _ids(algo.select_links(nodes[1], [nodes[6], nodes[2]], 2)) == [2]
+
+
+def test_every_idea_on_runs_and_opens_fewer_connections():
+    off = run_simulation(_small_config(), routing_algorithm=HorizonV2Routing(**ALL_OFF))
+    on = run_simulation(_small_config(), routing_algorithm=HorizonV2Routing(**ALL_ON))
+    assert on.messages_created == off.messages_created
+    assert on.total_connection_energy_consumed_mah < off.total_connection_energy_consumed_mah
+
+
+def test_sweep_parses_every_v2_argument():
+    algo = sweep_routing.build_variant(
+        "horizon_v2", "announce_load_share=0.1;fair_truncation=True;useful_links_only=True", seed=1,
+    )
+    assert (algo._load_share, algo._fair, algo._useful_links_only) == (0.1, True, True)
