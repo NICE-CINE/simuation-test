@@ -248,7 +248,7 @@ Ancien moteur (`random_waypoint`, 1 000 nœuds, 900 s, ~41 % de livraison).
 | H2 copies passives : liens vers le seul destinataire (`passive_dst_links_only`) | **E** (L en second) | E ×0,82 à ×0,90 ; ≤ 2 min 0 à +2 points | oui |
 | H3 réinjection plus tôt (`reinjection_schedule_s`) | **L** (nouvelle valeur) | ≤ 2 min +1 à +3 points ; overhead ×1,05 à ×1,15 ; E ×1,00 à ×1,05 | oui, à `(60, 120, 600)` |
 | H4 pas de budget de synchronisation (`max_syncs_per_minute`) | **L** | ≤ 2 min +1 à +4 points ; overhead ×1,10 à ×1,30 ; E ×1,00 à ×1,05 | oui, à `None` (et `10`) |
-| H5 plafond de liens composés (`dial_link_cap`), **nouvelle** | **E** | E ×0,70 à ×0,85 ; ≤ 2 min −4 à +1 point | oui, à `3` |
+| H5 plafond de liens composés (`dial_link_cap`), **nouvelle** | **E** | E ×0,70 à ×0,95 (non mesuré) ; ≤ 2 min −4 à +1 point | oui, à `3` |
 
 Écartées parce qu'elles ne visent que la livraison, ou rien du critère :
 H1 (ci-dessus), B1 et B2 du 2 oct., la transitivité PRoPHET et H3 à sa
@@ -306,8 +306,13 @@ décide.
     autres porteurs : 0 à +2 points sur la part ≤ 2 min. En sens inverse,
     un porteur passif ne fait plus d'îlot que sur les liens ouverts par
     d'autres (part non mesurée).
-  - Livraison : sans effet attendu (une copie passive garde son îlot sur
-    les liens entrants et son destinataire en premier).
+  - Livraison : effet faible attendu, **non mesuré**. Les copies passives
+    servent surtout aux îlots (71 % des transferts) : avec H2, un porteur
+    passif ne compose plus les voisins qui voient son destinataire, et son
+    îlot ne passe plus que par les liens que d'autres lui ouvrent. Il garde
+    son destinataire en premier. La redondance (20,9 porteurs par message
+    livré) laisse de la marge sous le garde-fou de −0,2 point, sans la
+    garantir.
 - **Coût facturé** : rien de nouveau sur l'air ; moins de
   `connection_setup_mah`. **RAM** : aucune.
 - **Oracle** : aucun. Le porteur ne lit que son propre tampon et l'identité
@@ -379,23 +384,28 @@ décide.
   moins les créneaux libres (`max_links`). Les destinataires de ses
   messages restent composés en premier, sans plafond autre que celui du
   moteur. Les liens que d'autres ouvrent vers lui restent acceptés jusqu'à
-  6. Les créneaux 4 à 6 restent ainsi libres pour les destinataires et pour
-  les liens entrants.
+  6 : H5 ne **réserve** donc pas de créneau (les liens entrants de
+  non-destinataires peuvent remplir les créneaux 4 à 6) ; elle coupe la
+  part des liens que le porteur ouvre lui-même au-delà de 3.
 - **Vise** : **E**.
 - **Effet attendu** :
   - E : un téléphone tient ~3,4 liens en moyenne (§1.6), plus pendant sa
-    présence ; un plafond à 3 mord donc souvent. Il retire à la fois des
-    ouvertures (72 % de l'énergie de connexion) et des liens tenus (28 %).
-    Attendu **×0,70 à ×0,85** (estimation : la part des ouvertures faites
-    au-delà de 3 liens tenus n'est pas mesurée).
+    présence. Cette moyenne est déjà bornée par le délai d'inactivité
+    (30 s) et par `reconnect_backoff_s` (300 s) : la part des ouvertures
+    faites alors que le porteur tient déjà 3 liens ou plus n'est **pas
+    mesurée**, et une partie des liens tenus sont entrants. Fourchette
+    large, **×0,70 à ×0,95**, non mesurée : si le plafond mord rarement,
+    H5 reste sous le seuil de −10 %.
   - L : **−4 à +1 point** sur la part ≤ 2 min. Moins de liens, c'est moins
-    d'occasions d'îlot (71 % des transferts) ; en sens inverse, les créneaux
-    réservés raccourcissent le dernier saut (p90 42 à 46 s, §1.4).
+    d'occasions d'îlot (71 % des transferts) ; en sens inverse, un porteur
+    à 3 liens a encore des créneaux pour ses destinataires, ce qui peut
+    raccourcir le dernier saut (p90 42 à 46 s, §1.4), tant que des liens
+    entrants ne les ont pas pris.
   - Livraison : faible risque (20,9 porteurs par message livré), mais c'est
     l'idée la plus exposée au garde-fou de −0,2 point.
-  - Le critère n'a pas de garde-fou de latence : si H5 est retenue sur E
-    avec une part ≤ 2 min en baisse, le verdict le rapporte en clair à
-    l'utilisateur (sans changer la règle).
+  - Le critère n'a pas de garde-fou de latence : si l'ensemble retenu
+    ne passe que sur (E) et que sa part ≤ 2 min moyenne baisse de plus de 2 points contre la v1, ou que sa latence p95 augmente de plus de 20 %, le script de verdict affiche `ALERTE LATENCE` et
+    on s'arrête avant le passage en défauts (Task 6) : l'orchestrateur rapporte à l'utilisateur, qui décide (règle de l'orchestrateur, la même pour les trois algos).
 - **Coût facturé** : rien de nouveau ; moins d'ouvertures et de liens
   tenus. **RAM** : un entier.
 - **Oracle** : aucun. Le porteur lit son propre nombre de liens (connu de
@@ -403,7 +413,7 @@ décide.
   reconnus dans les annonces, comme dans `select_links` par défaut.
 - **Référence** : propre au projet ; même famille que le plafond de liens
   simultanés des piles BLE (`docs/radio/mesures.md`) et que la règle de
-  `spray_wait_v2` (réserver les créneaux aux liens utiles).
+  `spray_wait_v2` (ne pas ouvrir de liens inutiles).
 
 ### 2.6 Ablation
 
@@ -431,10 +441,16 @@ Règle (script de verdict du plan, Task 5) :
    atteint), et on recommence.
 4. L'ensemble restant doit passer (L) ou (E) contre la v1 **et** les
    garde-fous. Garde-fou cassé : on retire l'idée dont le retrait le
-   corrige le plus. Critère manqué : on retire la plus faible.
+   corrige le plus. Si deux garde-fous cassent à la fois, seul le premier
+   dans l'ordre livraison, overhead, énergie guide ce retrait ; les autres
+   sont revérifiés au tour suivant. Critère manqué : on retire la plus
+   faible.
 5. Si une ligne nécessaire manque (sous-ensemble absent du sweep), le
    script donne les variantes d'une confirmation (4 graines), et on rejuge
    avec les deux CSV.
+6. Si l'ensemble retenu ne passe que sur (E) et que sa part ≤ 2 min moyenne baisse de plus de 2 points contre la v1, ou que sa latence p95 augmente de plus de 20 %, le script affiche `ALERTE LATENCE`
+   (en ablation comme en validation). Ce n'est pas une règle de rejet :
+   on s'arrête avant le passage en défauts (Task 6) : l'orchestrateur rapporte à l'utilisateur, qui décide.
 
 Les lignes « seule » sont rapportées pour le diagnostic, sans décider.
 
@@ -451,7 +467,9 @@ Les lignes « seule » sont rapportées pour le diagnostic, sans décider.
   sans ACK, pour moins d'overhead.
 - **Réserver un créneau aux destinataires** sans plafonner le reste : le
   dernier saut est déjà proche de son minimum en médiane (13 à 14 s pour
-  12 s d'ouverture) ; H5 couvre le p90 en même temps que l'énergie.
+  12 s d'ouverture), et une vraie réserve demanderait de refuser des
+  liens entrants, ce que `select_links` ne peut pas faire (moteur, hors
+  périmètre).
 - **Délai d'inactivité ou mise en connexion plus courts** : réglages du
   moteur (`BleConfig`), hors périmètre.
 - **Corriger les oracles hérités de la v1** (vue à 2 sauts des îlots,
@@ -481,14 +499,16 @@ graine 42 à part ; « confirmé », « confirmé en signe » ou « non confirm�
 
 - **Découverte parfaite** (limite n° 2 de `docs/revue/2026-11-12-realisme.md`) :
   H2 et H5 reconnaissent un destinataire parmi les voisins sans délai ni
-  coût, et H5 compte sur des créneaux libres qui se remplissent dès qu'il
-  apparaît. Comme pour `spray_wait_v2` et `dasfv_v2`, les gains mesurés sont
+  coût, et H5 les compose dès qu'ils apparaissent. Comme pour `spray_wait_v2` et `dasfv_v2`, les gains mesurés sont
   des bornes hautes.
 - **Énergie de connexion estimée** (`docs/energie/consommation.md`) : H2 et
   H5 n'agissent que sur elle (mise en connexion à 14,5 mA pendant 12 s,
   3 mA par lien en plus du premier). Leur gain hérite de ces estimations.
 - **Pas de garde-fou de latence** dans le critère : une idée retenue sur E
-  peut ralentir les livraisons ; le verdict le rapporte.
+  peut ralentir les livraisons. Ensemble retenu sur E seulement avec plus
+  de −2 points sur la part ≤ 2 min ou plus de +20 % sur la latence p95 : le
+  verdict affiche `ALERTE LATENCE`, on s'arrête avant le passage en défauts
+  et l'utilisateur décide.
 
 ## 6. Hors périmètre
 
