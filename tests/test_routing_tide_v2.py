@@ -2,7 +2,7 @@ from __future__ import annotations
 import random
 import sys
 from pathlib import Path
-from festival_ble_sim.config import AreaConfig, SimulationConfig
+from festival_ble_sim.config import AreaConfig, BleConfig, SimulationConfig
 from festival_ble_sim.models import Message, Position
 from festival_ble_sim.nodes import BaseNode
 from festival_ble_sim.routing.registry import build_routing
@@ -13,8 +13,14 @@ from festival_ble_sim.simulation import run_simulation
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import sweep_routing  # noqa: E402
 
-V1 = dict(reinjection_schedule_s=(180.0, 360.0, 1200.0), max_syncs_per_minute=5, passive_dst_links_only=False)
-V2_VALUES = dict(reinjection_schedule_s=(60.0, 120.0, 600.0), max_syncs_per_minute=None, passive_dst_links_only=True)
+V1 = dict(
+    reinjection_schedule_s=(180.0, 360.0, 1200.0), max_syncs_per_minute=5, passive_dst_links_only=False,
+    dial_link_cap=None,
+)
+V2_VALUES = dict(
+    reinjection_schedule_s=(60.0, 120.0, 600.0), max_syncs_per_minute=None, passive_dst_links_only=True,
+    dial_link_cap=3,
+)
 
 
 def _node(node_id, x=0.0):
@@ -90,3 +96,21 @@ def test_source_copy_due_for_reinjection_is_not_passive():
     assert algo.select_links(s, [near], 6) == []
     algo.on_tick(65.0, {1: [near], 2: [s]})
     assert algo.select_links(s, [near], 6) == [near]
+
+
+def test_dial_link_cap_spares_destinations_and_counts_held_links():
+    s, d = _node(1), _node(99, x=50.0)
+    others = [_node(i, x=float(i)) for i in (2, 3, 4, 5)]
+    msg = _msg()
+    msg.routing_state.update(tokens=4, l0=4, reinjections=0)
+    s.store_message(msg)
+    candidates = others + [d]
+    algo = TideV2Routing(seed=0, passive_dst_links_only=False, dial_link_cap=2)
+    algo.on_ble_config(BleConfig(max_concurrent_links=6))
+    # max_links is the free slots: 6 = none held, 5 = one held, 4 = two held.
+    assert algo.select_links(s, candidates, 6) == [d, others[0], others[1]]
+    assert algo.select_links(s, candidates, 5) == [d, others[0]]
+    assert algo.select_links(s, candidates, 4) == [d]
+    off = TideV2Routing(seed=0, passive_dst_links_only=False, dial_link_cap=None)
+    off.on_ble_config(BleConfig(max_concurrent_links=6))
+    assert off.select_links(s, candidates, 4) == [d, others[0], others[1], others[2]]
