@@ -45,7 +45,7 @@ def _ids(nodes):
 
 @pytest.mark.parametrize("hops, tokens, expected", [
     (0, 4, [6, 2]),  # a copy that can still spray: anyone may take a replica
-    (0, 1, []),      # last token: only its destination or a pull next hop
+    (0, 1, []),      # last token: dialed blind, only its destination or a pull next hop
     (3, 4, []),      # inside the hop reserve (8 - horizon_hops): no more spray
 ])
 def test_useful_links_only_drops_links_a_waiting_holder_cannot_use(hops, tokens, expected):
@@ -67,10 +67,29 @@ def test_useful_links_only_still_dials_destinations_and_pull_next_hops():
     assert _ids(algo.select_links(nodes[1], [nodes[6], nodes[2]], 2)) == [2]
 
 
+def test_useful_links_only_does_not_dial_a_neighbor_that_met_the_destination():
+    algo = HorizonV2Routing(**{**ALL_OFF, "useful_links_only": True})
+    nodes, links = _line(algo)
+    nodes[1].buffer[1] = _msg(tokens=1)
+    algo.on_tick(100.0, {6: [nodes[5]], 1: [nodes[6], nodes[2]]})
+    assert algo.decide(nodes[1].buffer[1], nodes[1], nodes[6], 100.0).name == "FORWARD"
+    assert _ids(algo.select_links(nodes[1], [nodes[6], nodes[2]], 2)) == []
+
+
+def test_useful_links_only_leaves_beacons_alone():
+    algo = HorizonV2Routing(**{**ALL_OFF, "useful_links_only": True})
+    nodes, links = _line(algo)
+    nodes[1].is_beacon = True
+    nodes[1].buffer[1] = _msg(tokens=1)
+    assert _ids(algo.select_links(nodes[1], [nodes[6], nodes[2]], 2)) == [6, 2]
+
+
 def test_every_idea_on_runs():
     off = run_simulation(_small_config(), routing_algorithm=HorizonV2Routing(**ALL_OFF))
     on = run_simulation(_small_config(), routing_algorithm=HorizonV2Routing(**ALL_ON))
     assert on.messages_created == off.messages_created
+    assert on.messages_delivered > 0
+    assert on.total_connection_energy_consumed_mah < off.total_connection_energy_consumed_mah
 
 
 def test_sweep_parses_every_v2_argument():
