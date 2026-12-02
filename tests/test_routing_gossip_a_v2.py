@@ -3,7 +3,11 @@ import random
 import sys
 from dataclasses import asdict
 from pathlib import Path
+import pytest
 from festival_ble_sim.config import AreaConfig, BleConfig, SimulationConfig, TrafficConfig
+from festival_ble_sim.models import Message, Position
+from festival_ble_sim.nodes import BaseNode
+from festival_ble_sim.routing.base import RoutingAlgorithm
 from festival_ble_sim.routing.gossip_a import GossipARouting
 from festival_ble_sim.routing.gossip_a_v2 import GossipAV2Routing
 from festival_ble_sim.routing.registry import build_routing
@@ -13,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import sweep_routing  # noqa: E402
 
 # Every v2 idea at its v1 value: the run must be gossip_a's, exactly.
-V1_KWARGS = {}
+V1_KWARGS = {"reserved_dst_slots": 0}
 
 
 def _report(algo):
@@ -45,3 +49,66 @@ def test_sweep_routing_passes_the_run_seed():
     algo = sweep_routing.build_variant("gossip_a_v2", "c=5.0", seed=3)
     assert algo._c == 5.0
     assert algo._rng.random() == random.Random(3).random()
+
+
+def _node(node_id, x=0.0, buffer_capacity=50):
+    return BaseNode(
+        node_id=node_id, position=Position(x, 0.0), radio_range_m=50.0,
+        buffer_capacity=buffer_capacity, battery_mah=100.0,
+    )
+
+
+def _msg(msg_id=1, src_id=1, dst_id=99, hops=0):
+    return Message(
+        msg_id=msg_id, src_id=src_id, dst_id=dst_id, size_bytes=10, creation_time=0.0, ttl_s=1000.0, hops=hops,
+    )
+
+
+def test_reserved_slots_are_kept_for_destinations():
+    # max_links is the sender's free slots: with r reserved, non-destination
+    # links stop once it holds max_concurrent_links - r.
+    a, dst = _node(1), _node(99, x=9.0)
+    peers = [_node(i, x=float(i)) for i in (2, 3, 4, 5)]
+    a.store_message(_msg())
+    one = GossipAV2Routing(**{**V1_KWARGS, "reserved_dst_slots": 1})
+    assert one.select_links(a, peers, 3) == peers[:2]
+    assert one.select_links(a, peers + [dst], 3) == [dst] + peers[:2]
+    assert one.select_links(a, peers, 1) == []
+    three = GossipAV2Routing(**{**V1_KWARGS, "reserved_dst_slots": 3})
+    assert three.select_links(a, peers, 6) == peers[:3]
+    assert three.select_links(a, peers, 3) == []
+    assert three.select_links(a, peers + [dst], 3) == [dst]
+    with pytest.raises(ValueError):
+        GossipAV2Routing(reserved_dst_slots=-1)
+
+
+def test_a_relay_reserves_no_slot_for_a_relayed_copy():
+    # A relay only sees GOSSIP-A's anonymous tag: no reserved slot for the
+    # destination of a copy it did not create, which only goes first among
+    # the capped links, as in v1.
+    algo = GossipAV2Routing(**{**V1_KWARGS, "reserved_dst_slots": 3})
+    a, dst = _node(1), _node(99, x=9.0)
+    peers = [_node(i, x=float(i)) for i in (2, 3, 4, 5)]
+    a.store_message(_msg(src_id=5, hops=1))
+    assert algo.select_links(a, peers + [dst], 3) == []
+    assert algo.select_links(a, peers + [dst], 6) == [dst] + peers[:2]
+
+
+def test_v2_select_links_keeps_the_base_order():
+    # One destination among the neighbors and one reserved slot: the v2 path
+    # must give RoutingAlgorithm.select_links' first max_links, in order.
+    algo = GossipAV2Routing(**{**V1_KWARGS, "reserved_dst_slots": 1})
+    a = _node(1)
+    a.store_message(_msg(dst_id=99))
+    neighbors = [_node(i, x=float(10 - i)) for i in range(2, 8)] + [_node(99, x=30.0)]
+    for max_links in (1, 3, 7):
+        assert algo.select_links(a, neighbors, max_links) == RoutingAlgorithm.select_links(algo, a, neighbors, max_links)
+
+
+def test_v2_defaults_change_the_run():
+    assert _report(GossipAV2Routing(seed=11)) != _report(GossipARouting(seed=11))
+
+
+def test_reserved_slots_alone_change_the_run():
+    v2 = GossipAV2Routing(seed=11, **{**V1_KWARGS, "reserved_dst_slots": 3})
+    assert _report(v2) != _report(GossipARouting(seed=11))
