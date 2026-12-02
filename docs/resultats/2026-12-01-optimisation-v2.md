@@ -4,10 +4,9 @@
 > Réglage, ablations et validation faits ; restent les points à trancher
 > du §6. Démarche et tests : §11 et §12.
 >
-> **Vérification** : `final_check.py` recalcule chaque nombre de ce document
-> depuis les CSV et `.json` des archives listées au §2. Il est gardé hors du
-> dépôt, dans le scratchpad de la session qui a écrit ce bilan
-> (`/private/tmp/claude-501/-Users-nils-Desktop-IMT-simu/d688bae3-7d71-4a8b-8460-ef8911afc765/scratchpad/final_check.py`).
+> **Vérification** : `python scripts/check_optimisation_v2.py` recalcule
+> chaque nombre de ce document depuis les CSV et `.json` des archives
+> listées au §2 (aucune simulation, quelques secondes).
 > Les chiffres d'infrastructure (mémoire, coupures réseau, rythme des
 > mesures du 30 nov.) viennent des relevés de l'orchestrateur sur la VM et
 > ne sont pas archivés.
