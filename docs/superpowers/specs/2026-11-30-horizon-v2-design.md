@@ -9,9 +9,10 @@
 > déjà 99,2 %, §2.2) et le plan s'était arrêté à sa porte sans code. Le
 > 1er déc., l'utilisateur a remplacé ce critère par « latence **ou**
 > énergie » (§1). Le diagnostic (§2) reste valable ; les hypothèses sont
-> reclassées selon ce qu'elles visent (§3), H4 est écartée (livraison
-> seule) et une nouvelle idée, H6 `useful_links_only`, vise l'énergie et la
-> latence. Cinq idées entrent dans l'ablation.
+> reclassées selon ce qu'elles visent (§3) ; H1, H4 et H5 sont écartées
+> (relecture du 2 déc.) et une nouvelle idée, H6 `useful_links_only`, vise
+> l'énergie et la latence. Trois idées entrent dans l'ablation : H2, H3,
+> H6.
 
 ## Objectif
 
@@ -40,6 +41,12 @@ graine contre la v1 :
 - **Garde-fous** (toujours, contre la v1) : `delivery_ratio` moyen pas plus
   de **0,2 point** sous la v1 ; `overhead` ≤ ×1,20 ;
   `avg_algo_energy_consumed_mah` ≤ ×1,20.
+- **Alerte latence** (décision de l'orchestrateur, la même pour les trois
+  algos) : si l'ensemble retenu ne passe que sur (E) et que sa part ≤ 2 min
+  moyenne baisse de plus de 2 points contre la v1, ou que sa latence p95
+  augmente de plus de 20 %, le script de verdict affiche `ALERTE LATENCE`
+  et on s'arrête avant d'en faire les défauts : l'utilisateur décide. Même
+  règle en validation.
 - **Rapportés aussi** : `delivered_within_600s_ratio`, `avg_latency_s`,
   `p95_latency_s`, `delivery_ratio`, l'énergie de connexion par téléphone
   (`total_connection_energy_consumed_mah` ramenée par téléphone) et, propre
@@ -49,7 +56,10 @@ graine contre la v1 :
   tout désactivé = v1, chaque idée seule, chaque idée retirée) ; l'ensemble
   retenu doit lui-même passer le critère contre la v1 ; une idée qui ne
   passe pas est **retirée du code**.
-- **La graine 42 n'est jamais utilisée pour régler.**
+- **La graine 42 n'est jamais utilisée pour régler.** Le script de verdict
+  refuse toute ligne de graine 42 au réglage, exige exactement les graines
+  1 2 3 4 (42 1 2 3 en validation) et refuse de conclure si
+  `messages_created` diffère graine par graine (runs non appariés).
 - **Validation** : scénario de validation (adoption 0,5, graines 42 1 2 3),
   `horizon_v2` seule, comparée à la baseline v1 de validation déjà archivée
   (`archives/2026-11-30_17-59-16_comparaison_small.csv`). Le critère doit y
@@ -244,9 +254,7 @@ Mécanismes que le diagnostic chiffre ci-dessus :
   (`node.position`). **C'est un oracle hérité de la v1**, présenté comme
   l'équivalent d'un RSSI mesuré sur l'annonce reçue, mais sans le bruit ni
   le fading d'un vrai RSSI. La v2 l'hérite sans le changer et doit le dire
-  dans le « Non modélisé » de sa spec (`docs/algorithmes/specs/HORIZON-V2.md`) ;
-  H1 en réduit le poids (un contact qui progresse est accepté sans ce
-  départage).
+  dans le « Non modélisé » de sa spec (`docs/algorithmes/specs/HORIZON-V2.md`).
 
 ## 3. Hypothèses
 
@@ -257,25 +265,38 @@ aucun n'est mesuré. « Seule » : l'idée seule contre la v1.
 
 | Idée | Paramètre (valeur v1) | Vise | Effet attendu | Peut passer seule ? | Ablation |
 |---|---|---|---|---|---|
-| H1 | `pull_any_progress` (`False`) | L | ≤ 2 min +0 à +1 pt : 3,9 % des attentes de tirage avaient un contact lié qui progressait (d) ; énergie ≈ 0 | non probable (L demande > +2) ; peut compléter H6, qui laisse plus de liens libres aux prochains sauts | **oui** |
-| H2 | `announce_load_share` (`None`) | L (et E faible, temps de calcul) | ≤ 2 min −1 à +3 pts (signe incertain : réception meilleure, 44 % → plus, mais champ plus ancien, période ~27 s au lieu de 5) ; énergie −2 mAh/tél. (−5 %) : annonces ≈ 3,1 mAh, réduites des deux tiers (h) ; calcul −20 à −30 % (`control_broadcasts` = 31 %, g) | L peut-être ; E non (−5 % < −10 %) | **oui** |
+| H1 | `pull_any_progress` (`False`) | L, faiblement | ≤ 2 min +0 à +1 pt : 3,9 % des attentes de tirage avaient un contact lié qui progressait (d) ; énergie ≈ 0 | non : ne peut ni passer seule (L demande > +2) ni coûter +2 points au retrait ; et H6 l'annule en partie (un porteur en attente ne compose plus les contacts qui progressent sans être le meilleur saut) | **écartée** |
+| H2 | `announce_load_share` (`None`) | L (et E faible, temps de calcul) | ≤ 2 min −1 à +3 pts (signe incertain : réception meilleure, 44 % → plus, mais champ plus ancien, période ~27 s au lieu de 5, plafonnée à 30 s) ; énergie −2 mAh/tél. (−5 %) : annonces ≈ 3,1 mAh, réduites des deux tiers (h) ; calcul −20 à −30 % (`control_broadcasts` = 31 %, g) | L peut-être ; E non (−5 % < −10 %) | **oui** |
 | H3 | `fair_truncation` (`False`) | L | ≤ 2 min +1 à +4 pts : le champ manque la destination pour 64 % des porteurs à 2-5 sauts (b), donc plus de tirages ; énergie ≈ 0 | L peut-être | **oui** |
 | H4 | `keep_precious_on_eviction` (`False`) | aucun (livraison seule) | sans objet : 169 évictions par run, aucun message perdu par éviction (f) | non | **écartée** |
-| H5 | `reserve_hops` (`None` = 5) | L (faible), contre l'overhead | ≤ 2 min 0 à +2 pts (copies plus loin) ; overhead en hausse : 39 % des 161,8 M blocages de la réserve auraient transmis (e), risque réel de dépasser ×1,20 ; énergie ≈ 0 à + | peu probable (garde-fou) | **oui** |
+| H5 | `reserve_hops` (`None` = 5) | L (faible), contre l'overhead | ≤ 2 min 0 à +2 pts (copies plus loin) ; overhead en hausse : 39 % des 161,8 M blocages de la réserve auraient transmis (e), risque réel de dépasser ×1,20 ; énergie ≈ 0 à + | peu probable (garde-fou) | **écartée** |
 | H6 (nouvelle) | `useful_links_only` (`False`) | **E et L** | énergie algo ×0,4 à ×0,8 (connexions = 90,8 %) ; ≤ 2 min +2 à +8 pts (places libérées pour les prochains sauts et les destinations) ; overhead en baisse ; calcul en baisse (moins de liens, donc moins de `decide`, 23 % du run) | **oui, la seule qui puisse passer (E)** | **oui** |
 
-Cinq idées dans l'ablation : H1, H2, H3, H5, H6. H4 est écartée parce
-qu'elle ne vise que la livraison, et que le diagnostic la montre sans objet
-dans ce scénario. Aucune autre idée nouvelle : le temps de calcul (1 h 30
-par run) borne l'ablation à 12 variantes (§4), soit 5 idées.
+Trois idées dans l'ablation : H2, H3, H6. Écartées (relecture du 2 déc.,
+décision de l'orchestrateur) :
 
-Les gains attendus de H1, H3 et H6 reposent, comme ceux des deux v2 déjà
+- **H4** ne vise que la livraison, et le diagnostic la montre sans objet
+  dans ce scénario ;
+- **H1** attend +0 à +1 point : elle ne peut ni passer (L) seule ni coûter
+  +2 points quand on la retire ; et elle ne complète pas H6, qui empêche
+  justement le porteur en attente de composer les contacts qui progressent
+  sans être le meilleur saut ;
+- **H5** a un gain de latence faible et un vrai risque de dépasser le
+  garde-fou d'overhead.
+
+Avec trois idées, l'ablation (8 variantes, §4) mesure tous les
+sous-ensembles : pas de balayage de confirmation. Aucune autre idée
+nouvelle : le temps de calcul (1 h 30 par run) borne l'ablation.
+
+Les gains attendus de H3 et H6 reposent, comme ceux des deux v2 déjà
 faites, sur la **découverte parfaite des voisins** du simulateur (limite
 n° 2 de `docs/revue/2026-11-12-realisme.md`) : chaque téléphone connaît à
 chaque seconde tous ses voisins à portée et reconnaît sans délai son
 destinataire et ses prochains sauts parmi eux. Ce sont des bornes hautes.
 
-### H1 — Tirage vers tout lien prêt qui progresse (`pull_any_progress`, v1 : `False`)
+### H1 — Tirage vers tout lien prêt qui progresse (`pull_any_progress`, v1 : `False`) — écartée
+
+Écartée le 2 déc. (§3.1) : gain attendu trop faible pour le critère, et en partie annulée par H6. Elle n'est pas implémentée ; sa description reste pour référence.
 
 - **Vise** : L.
 - **Mécanisme.** Quand le porteur a un prochain saut de tirage mais que le
@@ -287,8 +308,7 @@ destinataire et ses prochains sauts parmi eux. Ce sont des bornes hautes.
 - **Effet attendu.** Une copie avance sur les liaisons déjà ouvertes au
   lieu d'attendre une liaison vers un voisin précis. Le diagnostic limite
   ce gain : 3,9 % des attentes seulement sont concernées. ≤ 2 min +0 à
-  +1 point ; plus si H6 libère des places (les liens restants sont alors
-  surtout des prochains sauts).
+  +1 point.
 - **Coût radio/énergie.** Aucun octet de plus ; un tirage reste un envoi de
   données facturé par le moteur.
 - **RAM.** Aucune. **CPU.** Négligeable.
@@ -304,7 +324,7 @@ destinataire et ses prochains sauts parmi eux. Ce sont des bornes hautes.
 - **Vise** : L ; E de façon marginale ; temps de calcul.
 - **Mécanisme.** Chaque nœud allonge sa période pour que ses annonces
   prennent au plus une part `s` du temps d'antenne de ses voisins :
-  `période = max(announce_period_s, n × taille / (s × débit))`, où `n` est
+  `période = max(announce_period_s, min(30 s, n × taille / (s × débit)))`, où `n` est
   le nombre de voisins dont il a reçu un vecteur encore retenu, `taille`
   celle de l'annonce qu'il va émettre et `débit` le
   `transfer_rate_bytes_per_s` du run (`on_ble_config`). Si chaque nœud
@@ -313,8 +333,12 @@ destinataire et ses prochains sauts parmi eux. Ce sont des bornes hautes.
   sa période dans un en-tête de 2 octets, et le récepteur retient le
   vecteur `entry_ttl_s / announce_period_s` (= 3) périodes de cet émetteur
   au lieu de 15 s fixes. À `s = 0,1` et 50 voisins entendus (médiane du
-  diagnostic), période ≈ 27 s au lieu de 5 s. Une seule valeur, `s = 0,1`,
-  est mesurée (budget de variantes, §4).
+  diagnostic), période ≈ 27 s au lieu de 5 s ; à 99 voisins, elle
+  atteindrait ~53 s (rétention 158 s) sans plafond. **Plafond de 30 s**
+  (constante `_MAX_PERIOD_S`), soit une rétention d'au plus 90 s : au-delà,
+  un vecteur survivrait à la plupart des paires de voisins (84 % des paires
+  à 30 m encore à portée après 100 s, revue de réalisme §3.2). Une seule
+  valeur, `s = 0,1`, est mesurée (budget de variantes, §4).
 - **Effet attendu.** La part des annonces passe de 30,6 % (mesurée) à
   environ 10 % du temps radio, moins de collisions sur les canaux
   d'annonce, ~5 fois moins de reconstructions et de tirages de perte.
@@ -329,15 +353,16 @@ destinataire et ses prochains sauts parmi eux. Ce sont des bornes hautes.
   vecteur est encore retenu, soit jusqu'à 3 de leurs périodes : un voisin
   parti reste compté jusqu'à 3 périodes, `n` est surestimé, la période
   s'allonge, et la rétention avec elle. La boucle est positive mais bornée
-  par le renouvellement des voisins (84 % des paires à 30 m encore à portée
-  après 100 s, revue de réalisme §3.2). Compter seulement les vecteurs
+  par le renouvellement des voisins et par le plafond de 30 s. Compter seulement les vecteurs
   reçus depuis moins de `entry_ttl_s` sous-compterait au contraire les
   voisins dont la période dépasse 15 s, et ferait osciller la période. À
   surveiller (`_periods`).
 - **Coût radio/énergie.** +2 octets par annonce, facturés comme le reste de
   l'annonce (`control_broadcasts`). Moins d'octets d'annonce émis et reçus.
-- **RAM.** Un flottant par nœud : négligeable. **CPU.** Le plus fort gain
-  de calcul : `control_broadcasts` pèse 31 % du run (g).
+- **RAM.** Un flottant par nœud ; `_heard` garde ses vecteurs jusqu'à 90 s
+  au lieu de 15 s, mais toujours au plus une entrée par paire
+  récepteur-émetteur (le vecteur le plus récent remplace l'ancien) :
+  négligeable. **CPU.** Le plus fort gain de calcul : `control_broadcasts` pèse 31 % du run (g).
 - **Oracle.** Aucun : `n` compte les vecteurs reçus ; le débit nominal de
   sa radio est connu du téléphone ; la période d'un émetteur arrive dans son
   annonce, facturée.
@@ -368,18 +393,18 @@ Elle ne vise que la livraison, et le diagnostic la montre sans objet ici :
 vaudrait que dans un scénario où les tampons débordent (ancienne radio :
 1,8 million d'évictions par run). Elle n'est pas implémentée.
 
-### H5 — Réserve de sauts découplée du rayon du champ (`reserve_hops`, v1 : `None` = `horizon_hops`)
+### H5 — Réserve de sauts découplée du rayon du champ (`reserve_hops`, v1 : `None` = `horizon_hops`) — écartée
+
+Écartée le 2 déc. (§3.1) : gain de latence faible, vrai risque de dépasser le garde-fou d'overhead. Elle n'est pas implémentée ; sa description reste pour référence.
 
 - **Vise** : L, faiblement ; elle va contre l'overhead.
 - **Mécanisme.** Hors tirage, une copie ne se réplique plus à partir de
   `hops ≥ ttl_hops − reserve_hops` au lieu de `ttl_hops − horizon_hops`.
-  Mesurée à `reserve_hops = 3`.
+  Elle aurait été mesurée à `reserve_hops = 3`.
 - **Effet attendu.** 39 % des blocages actuels deviendraient des
   transmissions : copies plus loin, peut-être plus vite livrées (≤ 2 min
   0 à +2 points), mais plus d'overhead (risque de dépasser ×1,20) et de
-  temps de calcul. Avec H6, `reserve_hops` décide aussi quelles copies sont
-  encore « à répandre » (une copie hors réserve et à plusieurs jetons
-  justifie des liens vers tous).
+  temps de calcul.
 - **Coût radio/énergie.** Plus d'envois de données, facturés par le moteur.
   **RAM.** Aucune (tampons plafonnés). **CPU.** Plus de `decide` : la seule
   idée qui ralentirait le run.
@@ -394,8 +419,7 @@ vaudrait que dans un scénario où les tampons débordent (ancienne radio :
   peut plus se répandre ne compose que vers les destinations de ses copies
   et leurs prochains sauts de tirage. Une copie « peut se répandre » si
   elle a plus d'un jeton, qu'elle est hors de la réserve de sauts
-  (`hops < ttl_hops − réserve`, réserve = `reserve_hops` ou, à défaut,
-  `horizon_hops`) et qu'elle n'a pas de prochain saut de tirage (sinon
+  (`hops < ttl_hops − horizon_hops`) et qu'elle n'a pas de prochain saut de tirage (sinon
   `decide` de la v1 ne l'envoie qu'à ce prochain saut). Dès qu'une copie
   peut se répandre, `select_links` est celui de la v1. `decide` ne change
   pas : un lien ouvert par l'autre bout sert comme en v1. C'est l'idée de
@@ -434,28 +458,35 @@ vaudrait que dans un scénario où les tampons débordent (ancienne radio :
 1. **Porte** (Task 0 du plan) : critère atteignable ? Oui. (L) : 69 points
    de marge sur la part ≤ 2 min. (E) : seulement par les connexions
    (§1), donc H6 doit être dans l'ablation.
-2. Implémenter H1, H2, H3, H5, H6, désactivées par défaut, chacune avec son
-   test, plus le test d'équivalence v1.
-3. **Balayage d'ablation** (12 variantes × graines 1 à 4 = 48 runs) : `""`
-   (= v1), tout activé, chaque idée seule (5), tout sauf chaque idée (5).
-   Contrôle de déterminisme : la ligne `""` redonne la baseline v1.
+2. Implémenter H2, H3, H6, désactivées par défaut, chacune avec ses
+   tests (dont les `ValueError` de ses paramètres), plus le test
+   d'équivalence v1 et un test d'intégration « tout activé ».
+3. **Balayage d'ablation** (8 variantes × graines 1 à 4 = 32 runs, 3 vagues
+   de 12 workers, ≈ 4 h 30 à 5 h) : `""` (= v1), tout activé, chaque idée
+   seule (3), tout sauf chaque idée (3). Ce sont tous les sous-ensembles des
+   trois idées. Contrôle de déterminisme : la ligne `""` redonne la
+   baseline v1.
 4. **Règle fixe** (script de verdict) :
    - une idée est candidate si elle passe seule contre la v1 (critère et
      garde-fous) ou si la retirer de « tout activé » coûte (L) ou (E) ;
-   - si l'ensemble des candidates, ou l'ensemble moins l'une d'elles, n'a
-     pas été mesuré, balayage de confirmation des variantes qui manquent
-     (au plus 6, soit 24 runs) ;
+   - l'ensemble des candidates et chacun de ses « moins une idée » sont
+     déjà dans l'ablation (tous les sous-ensembles y sont) : pas de
+     confirmation ; si le script en demande une, c'est qu'un run manque, à
+     relancer ;
    - dans l'ensemble mesuré, une idée dont le retrait ne coûte ni (L) ni
      (E) est retirée, une à la fois (la plus faible seule d'abord : deux
      idées redondantes ont chacune l'air inutile à côté de l'autre) ;
    - l'ensemble final doit passer contre la v1 ; sinon on prend le
      sous-ensemble mesuré qui passe, puis la meilleure idée seule, puis
-     rien.
+     rien ;
+   - s'il ne passe que sur (E) et que la latence se dégrade (part ≤ 2 min
+     −2 points ou p95 +20 %), `ALERTE LATENCE` : arrêt avant les défauts,
+     l'utilisateur décide (§1).
 5. Retirer du code les idées rejetées ; les retenues deviennent les défauts.
 6. **Validation** : `horizon_v2` seule, graines 42 1 2 3, adoption 0,5,
    contre `archives/2026-11-30_17-59-16_comparaison_small.csv`. Le
    critère doit tenir dans le même sens (gain de la métrique retenue,
-   garde-fous).
+   garde-fous, pas d'`ALERTE LATENCE`). 4 runs, ≈ 5 h 15.
 
 ## 5. Hors périmètre
 
@@ -470,4 +501,4 @@ au plus ~0,26 point récupérable sur la graine 1 (§2.3 f). Aucun code
 n'avait été écrit.
 
 **Critère du 1er déc. (« latence ou énergie ») : à venir** (balayage
-d'ablation, confirmation éventuelle, validation ; plan Tasks 7 à 11).
+d'ablation et validation ; plan Tasks 5 à 8).
