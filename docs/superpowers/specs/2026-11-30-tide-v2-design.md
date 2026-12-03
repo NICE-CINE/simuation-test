@@ -1,6 +1,6 @@
 # TIDE v2 (`tide_v2`) — design
 
-> **Statut** : **réalisée le 3 déc. 2026 (ablation faite, validation à venir) ; révisée le 2 déc. 2026 : critère latence ou énergie.** Idées retenues : H2, H3, H5 (§4.2).
+> **Statut** : **réalisée le 3 déc. 2026 (ablation faite) ; validée le 3 déc. 2026 (§4.3, verdict CONFIRMÉ) ; révisée le 2 déc. 2026 : critère latence ou énergie.** Idées retenues : H2, H3, H5 (§4.2).
 > Écrite le 30 nov. 2026 sur `feat/algos-v2`, avec la baseline v1 et un run
 > de diagnostic. Elle s'était arrêtée à la porte du plan (Task 0) : le
 > critère d'alors (« +1 point de livraison ») était arithmétiquement hors
@@ -591,10 +591,28 @@ les deux CSV ci-dessus par le script.
 
 ### 4.3 Validation
 
-À venir : `tide_v2` contre la baseline v1 de validation
-(`archives/2026-11-30_17-59-16_comparaison_small.csv`), graines 42 1 2 3,
-graine 42 à part ; « confirmé », « confirmé en signe » ou « non confirmé »
-(`scripts/verdict_tide_v2.py validation ... --retained E`).
+Statut : **validée**, verdict **CONFIRMÉ** (critère complet, graine par
+graine ; `scripts/verdict_tide_v2.py validation ... --retained E`). Adoption
+0,5, graines 42 1 2 3, contre la baseline v1 `tide` de
+`archives/2026-11-30_17-59-16_comparaison_small.csv`. Run :
+`archives/2026-12-03_09-04-24_comparaison_small.csv` (+ `.json`,
+`_resume.csv` ; commit 37bc327, `dirty: False`). Moyennes sur les quatre
+graines, ± demi-largeur de l'IC 95 % de Student :
+
+| Métrique | v1 `tide` | v2 `tide_v2` | écart |
+|---|---|---|---|
+| livraison | 98,90 ± 0,52 % | 99,20 ± 0,32 % | +0,30 ± 0,21 point |
+| ≤ 2 min | 45,11 ± 2,19 % | 48,92 ± 2,31 % | +3,82 ± 0,91 point |
+| ≤ 10 min | 93,07 ± 1,29 % | 95,57 ± 1,33 % | +2,50 ± 0,47 point |
+| latence moyenne | 206,98 ± 13,66 s | 175,30 ± 15,84 s | −31,68 ± 4,03 s |
+| latence p95 | 642,89 s | 523,72 s | ×0,81 |
+| overhead | 152,81 ± 2,76 | 97,32 ± 5,07 | ×0,64 |
+| énergie algo (mAh/tel.) | 38,33 ± 0,39 | 17,60 ± 0,46 | ×0,459, baisse 4/4 |
+
+Critère E tenu : énergie algo entre ×0,452 et ×0,466 selon la graine
+(< 0,90 sur chacune). Garde-fous respectés : livraison en hausse, pas
+d'alerte de latence. L'ensemble passe L+E en validation (au réglage, il ne
+passait que E).
 
 ## 5. Limites (à reporter dans les faiblesses de la fiche)
 

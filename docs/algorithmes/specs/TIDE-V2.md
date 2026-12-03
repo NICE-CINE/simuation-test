@@ -2,7 +2,7 @@
 
 TIDE dont les porteurs passifs et les porteurs à 3 liens ne composent plus que vers leurs destinataires, avec une réinjection de la source plus précoce.
 
-> **Statut** : implémenté dans `src/festival_ble_sim/routing/tide_v2.py` (`--routing tide_v2`), 7 tests dans `tests/test_routing_tide_v2.py` ; spec écrite à partir du code ; base : `docs/algorithmes/specs/TIDE.md`. Design et ablation : `docs/superpowers/specs/2026-11-30-tide-v2-design.md`, plan : `docs/superpowers/plans/2026-11-30-tide-v2.md`. Fiche courte : `docs/algorithmes/tide_v2.md`. `TideRouting`, `tide_g` et `tide_g2` sont inchangés. Validation sur le scénario à adoption 0,5 : à venir.
+> **Statut** : implémenté dans `src/festival_ble_sim/routing/tide_v2.py` (`--routing tide_v2`), 7 tests dans `tests/test_routing_tide_v2.py` ; spec écrite à partir du code ; base : `docs/algorithmes/specs/TIDE.md`. Design et ablation : `docs/superpowers/specs/2026-11-30-tide-v2-design.md`, plan : `docs/superpowers/plans/2026-11-30-tide-v2.md`. Fiche courte : `docs/algorithmes/tide_v2.md`. `TideRouting`, `tide_g` et `tide_g2` sont inchangés. Validée sur le scénario à adoption 0,5 (graines 42 1 2 3) : verdict CONFIRMÉ, voir Critère ci-dessous.
 
 ---
 
@@ -64,7 +64,7 @@ Scénario de réglage, graines 1 2 3 4, appariés contre la v1 (détail et table
 | overhead | 99,19 | 77,75 | x0,78 |
 | énergie algo (mAh/tel.) | 38,80 | 18,83 | x0,485, baisse 4/4 |
 
-Critère retenu : **E** (énergie algo < 0,90 x v1 sur chaque graine), garde-fous respectés, pas d'alerte de latence. Validation (adoption 0,5, graines 42 1 2 3) : à venir.
+Critère retenu : **E** (énergie algo < 0,90 x v1 sur chaque graine), garde-fous respectés, pas d'alerte de latence. Validation (adoption 0,5, graines 42 1 2 3) : **validée**, verdict CONFIRMÉ (archive `archives/2026-12-03_09-04-24_comparaison_small.csv`) ; livraison +0,30 point, ≤ 2 min +3,82 points, overhead ×0,64, énergie algo ×0,459 (baisse 4/4 graines), latence moyenne −32 s. Détail et IC dans `docs/superpowers/specs/2026-11-30-tide-v2-design.md` §4.3.
 
 Idée rejetée : H4 (`max_syncs_per_minute=None`), +1,11 point sur la part ≤ 2 min par retrait, ni L ni E.
 

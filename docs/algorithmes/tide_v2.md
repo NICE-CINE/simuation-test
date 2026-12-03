@@ -78,7 +78,13 @@ flowchart TD
   monter (seules, H2 la baisse de 2,5 points).
 - Critere retenu sur l'energie (E) : le plafond n'apporte rien si les
   liens entrants remplissent deja les creneaux.
-- Validation sur adoption 0,5, graines 42 1 2 3 : a venir.
+- Validation sur adoption 0,5, graines 42 1 2 3 : **validée**, CONFIRMÉE
+  (archive `archives/2026-12-03_09-04-24_comparaison_small.csv`, baseline
+  `archives/2026-11-30_17-59-16_comparaison_small.csv`). Moyennes ± IC 95 % :
+  livraison 98,90 → 99,20 % ; ≤ 2 min 45,11 → 48,92 % (+3,82 points) ;
+  ≤ 10 min 93,07 → 95,57 % ; latence moyenne 207 → 175 s ; overhead
+  152,8 → 97,3 (×0,64) ; énergie algo 38,33 → 17,60 mAh (×0,459, baisse
+  4/4 graines).
 
 ## References
 
