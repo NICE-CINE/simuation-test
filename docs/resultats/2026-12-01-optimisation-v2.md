@@ -1,8 +1,11 @@
 # Optimisation v2 des algorithmes de routage (1er déc. 2026)
 
-> **Statut** : bilan de la mission `feat/algos-v2` (30 nov. - 1er déc. 2026).
-> Réglage, ablations et validation faits ; restent les points à trancher
-> du §6. Démarche et tests : §11 et §12.
+> **Statut** : bilan de la mission `feat/algos-v2` (30 nov. - 3 déc. 2026).
+> **Cinq algos ont une v2 validée, en six classes** : `dasfv_v2` et
+> `spray_wait_v2` (vague 1, 1er déc.), `gossip_a_v2`, `gossip_a_v2_eco`,
+> `tide_v2` et `horizon_v2` (vague 2, 2-3 déc.). Réglage, ablations et
+> validation faits ; restent les points à trancher du §6. Démarche et tests :
+> §11 et §12.
 >
 > **Vérification** : `python scripts/check_optimisation_v2.py` recalcule
 > chaque nombre de ce document depuis les CSV et `.json` des archives
@@ -13,21 +16,36 @@
 
 ## 1. Résumé
 
-- **Deux v2 créées et validées** : `dasfv_v2` et `spray_wait_v2`. Chacune
-  est une sous-classe de la v1, qui reste intacte.
+- **Cinq algos ont une v2 validée, en six classes**. Chacune est une
+  sous-classe de la v1, qui reste intacte. Vague 1 (critère : livraison) :
+  `dasfv_v2` et `spray_wait_v2`.
   - `dasfv_v2` : 84,79 → **96,08 %** de livraison en validation, +11,29 ±
     1,83 points, positif sur chaque graine. L'overhead baisse (×0,69) et
     l'énergie algo ne bouge pas (×1,00).
   - `spray_wait_v2` : 90,31 → **95,79 %**, +5,48 ± 0,98 points, positif sur
     chaque graine. L'overhead baisse un peu (×0,93) et l'énergie algo est
     divisée par 3,6 (44,33 → 12,27 mAh/tél.).
-- **Trois algos arrêtés à la porte** : `gossip_a`, `tide` et `horizon`. Ils
-  livrent déjà 99,58 %, 99,27 % et 99,19 % au réglage. Le gain de +1 point
-  exigé est donc **arithmétiquement impossible** : le plafond reste sous
-  1 point sur chaque graine (au plus 0,56, 0,75 et 0,92). Aucun code n'a été
-  écrit pour eux.
-- **Limite principale** : les gains des deux v2 reposent sur la découverte
-  parfaite des voisins dans le simulateur. Ce sont des bornes hautes (§7).
+- **Vague 2 (critère : latence OU énergie, §3)** : `gossip_a`, `tide` et
+  `horizon` avaient d'abord été arrêtés à la porte. Ils livrent déjà 99,58 %,
+  99,27 % et 99,19 % au réglage : le gain de +1 point de livraison est
+  **arithmétiquement impossible** (plafond sous 1 point sur chaque graine, au
+  plus 0,56, 0,75 et 0,92). Le 1er déc., l'utilisateur a changé le critère.
+  Chiffre clé de la validation, une ligne par algo (§4.4) :
+  - `gossip_a_v2` (latence) : part livrée en ≤ 2 min 53,7 → 58,2 % (+4,44
+    points), livraison inchangée (99,57 %), énergie algo ×0,92. Une seule
+    graine (42, scénario de réglage).
+  - `gossip_a_v2_eco` (énergie) : énergie algo 39,83 → 25,26 mAh/tél. (×0,63),
+    pour −1,05 point en ≤ 2 min et −0,06 point de livraison. Une seule graine
+    (42, scénario de réglage). L'utilisateur a choisi le 2 déc. de garder
+    les deux versions.
+  - `tide_v2` : énergie algo 38,33 → 17,60 mAh/tél. (×0,46), +3,82 ± 0,91
+    points en ≤ 2 min, +0,30 point de livraison, overhead ×0,64.
+  - `horizon_v2` : +10,16 ± 0,57 points en ≤ 2 min (23,1 → 33,3 %), +0,48
+    point de livraison, énergie algo ×0,87, overhead ×0,89.
+- **Limite principale** : les gains des v2 reposent sur la découverte
+  parfaite des voisins dans le simulateur (vague 1 : H1 de chaque v2 ;
+  vague 2 : H6 d'`horizon`, H2 de `tide`, B4 de `gossip_a`), et l'énergie
+  de connexion sur des coûts estimés. Ce sont des bornes hautes (§7).
 
 ## 2. Scénarios
 
@@ -89,6 +107,13 @@ Toutes ont `git.dirty` = False et la même config de scénario (lue dans le
 | Ablation `spray_wait_v2` (9 variantes × 4 graines) | `archives/2026-12-01_13-50-43_sweep_spray_wait_v2.csv` | `efd46c4` | 0,25 | 12 |
 | Validation `dasfv_v2` (variante `defaults`) | `archives/2026-12-01_15-17-15_sweep_dasfv_v2.csv` | `6853678` | 0,5 | 4 |
 | Validation `spray_wait_v2` | `archives/2026-12-01_16-30-50_comparaison_small.csv` | `8810b61` | 0,5 | 4 |
+| Ablation `horizon_v2` (8 variantes × 4 graines) | `archives/2026-12-02_14-29-42_sweep_horizon_v2.csv` | `e699957` | 0,25 | 12 |
+| Ablation `tide_v2` (12 variantes × 4 graines) | `archives/2026-12-02_18-24-59_sweep_tide_v2.csv` | `5d14c7c` | 0,25 | 12 |
+| Confirmation `tide_v2` (3 variantes × 4 graines) | `archives/2026-12-02_22-24-02_sweep_tide_v2.csv` | `5d14c7c` | 0,25 | 12 |
+| Ablation `gossip_a_v2` (6 variantes × 4 graines) | `archives/2026-12-02_20-26-50_sweep_gossip_a_v2.csv` | `ad66306` | 0,25 | 12 |
+| Validation `gossip_a_v2`, `gossip_a_v2_eco` (+ `gossip_a` v1, graine 42 seule) | `archives/2026-12-02_22-56-29_comparaison_small.csv` | `4e88ec4` | 0,25 | 3 |
+| Validation `horizon_v2` | `archives/2026-12-02_23-50-32_comparaison_small.csv` | `679e296` | 0,5 | 4 |
+| Validation `tide_v2` | `archives/2026-12-03_09-04-24_comparaison_small.csv` | `37bc327` | 0,5 | 4 |
 
 **Contrôle de déterminisme** : dans chaque sweep, la variante qui remet
 toutes les idées à leur valeur v1 redonne la baseline de réglage, colonne
@@ -97,7 +122,8 @@ par colonne et graine par graine. C'est vrai pour `dasfv` comme pour
 
 ## 3. Critères
 
-Ce sont ceux de l'utilisateur. Ils n'ont pas changé pendant la mission.
+Vague 1 (`dasfv`, `spray_wait`) : ce sont ceux de l'utilisateur, inchangés
+pendant la vague. Vague 2 : critère différent, plus bas.
 
 - **Métrique principale** : `delivery_ratio`, sur les messages spontanés.
 - **Garde-fous** : `overhead` et énergie algo
@@ -113,6 +139,31 @@ Ce sont ceux de l'utilisateur. Ils n'ont pas changé pendant la mission.
 - **Rapportés aussi** : les objectifs NICE de latence. Ce sont les parts des
   messages **créés** livrés en 2 min au plus (parfait) et en 10 min au plus
   (acceptable).
+
+### Vague 2 (`gossip_a`, `tide`, `horizon`)
+
+Critère « latence OU énergie », tranché par l'utilisateur le 1er déc. 2026.
+Une idée est gardée si elle passe **L** ou **E** :
+
+- **L** : part livrée en ≤ 2 min en hausse de plus de 2 points en moyenne,
+  positive sur chaque graine de réglage ;
+- **E** : énergie algo en baisse de plus de 10 % (rapport de moyennes
+  < ×0,90), en baisse sur chaque graine.
+
+Garde-fous communs : livraison pas plus de 0,2 point sous la v1 en moyenne ;
+overhead et énergie algo ≤ ×1,20. Un ensemble d'idées se juge **par retrait** :
+chaque idée doit passer L ou E quand on la retire de l'ensemble.
+
+Validation : `tide` et `horizon` sur le scénario de validation (adoption
+0,5, graines 42 1 2 3), critère complet graine par graine ; `gossip_a` sur
+le scénario de réglage avec la graine 42 seule (une graine : sens du gain
+seulement, pas d'IC).
+
+**Règle `ALERTE LATENCE`** (décidée par l'orchestrateur pendant les
+relectures) : si un ensemble n'est retenu que sur **E** et que, contre la v1,
+sa part en ≤ 2 min recule de 2 points ou plus, ou que son p95 monte d'au
+moins ×1,20, le script de verdict s'arrête et l'utilisateur décide. Elle a
+joué pour `gossip_a` (§5.4).
 
 ## 4. Résultats v1 / v2
 
@@ -175,7 +226,150 @@ Le plafond vaut `100 − livraison` : c'est le gain maximal possible.
   (1,10 et 1,52 en moyenne). La décision se prend au réglage, où il reste
   sous 1 point sur chaque graine. Et la part rattrapable par le routage est
   bien plus petite que le plafond (§5.3).
-- `gossip_a` n'a pas de baseline de validation (§6 d).
+- `gossip_a` n'a pas de baseline de validation à l'adoption 0,5 (§6 d) : la vague 2 le compare à la graine 42 du scénario de réglage (§4.4).
+
+### 4.4 Vague 2 (`gossip_a`, `tide`, `horizon`)
+
+Mêmes unités qu'au §4. Livraison et parts en %, latence et p95 en s,
+overhead en transmissions en plus par message livré, énergie algo en mAh par
+téléphone. Moyenne ± IC95 sur les graines 1 2 3 4 (réglage) ou 42 1 2 3
+(validation). Entre parenthèses : rapport à la v1 (moyennes) et écart de la
+part ≤ 2 min par graine. Dans chaque sweep, la variante v1 redonne la baseline
+de réglage colonne par colonne et graine par graine.
+
+#### 4.4.1 Réglage (ablation, adoption 0,25, graines 1 2 3 4)
+
+**`gossip_a`** : `archives/2026-12-02_20-26-50_sweep_gossip_a_v2.csv`, 6
+variantes. B4 = `reserved_dst_slots` (v1 : 0), B1 = `link_choice="least_recent"`
+(v1 : `"nearest"`).
+
+| Variante | Livraison | ≤ 2 min | Écart ≤ 2 min (par graine) | ≤ 10 min | Latence | p95 | Overhead | Énergie algo | Décision |
+|---|---|---|---|---|---|---|---|---|---|
+| v1 | 99,58 ± 0,19 | 49,2 ± 2,6 | — | 99,3 ± 0,1 | 143 ± 6 | 347 ± 21 | 486,14 ± 24,77 | 39,45 ± 0,69 |  |
+| B4=1 (gossip_a_v2) | 99,68 ± 0,11 | 54,8 ± 2,4 | +5,57 (+5,16 / +3,86 / +7,22 / +6,05) | 99,4 ± 0,3 | 130 ± 8 | 325 ± 17 | 408,44 ± 14,87 (×0,84) | 36,20 ± 0,62 (×0,92) | passe L : `gossip_a_v2` |
+| B4=3 | 99,67 ± 0,24 | 46,6 ± 3,0 | −2,61 (−3,86 / −4,30 / −1,21 / −1,05) | 99,1 ± 0,3 | 153 ± 8 | 376 ± 8 | 292,32 ± 8,50 (×0,60) | 24,19 ± 0,44 (×0,61) | passe E, ALERTE LATENCE |
+| B1 | 99,71 ± 0,23 | 50,4 ± 2,0 | +1,20 (+1,15 / +0,34 / +2,31 / +0,99) | 99,4 ± 0,2 | 141 ± 6 | 341 ± 23 | 514,45 ± 20,61 (×1,06) | 39,84 ± 0,83 (×1,01) | aucun gain |
+| B4=1 + B1 | 99,72 ± 0,31 | 55,4 ± 3,1 | +6,17 (+5,27 / +4,53 / +7,16 / +7,74) | 99,6 ± 0,4 | 127 ± 7 | 316 ± 6 | 470,58 ± 22,50 (×0,97) | 36,96 ± 0,81 (×0,94) | B1 ajoutée à B4=1 : +0,60 point, échec |
+| B4=3 + B1 (gossip_a_v2_eco) | 99,58 ± 0,28 | 49,0 ± 1,1 | −0,24 (−0,68 / −0,73 / +1,62 / −1,16) | 99,1 ± 0,3 | 147 ± 5 | 362 ± 18 | 355,71 ± 18,90 (×0,73) | 25,14 ± 0,55 (×0,64) | passe E : `gossip_a_v2_eco` |
+
+**`tide`** : `archives/2026-12-02_18-24-59_sweep_tide_v2.csv` (12 variantes) et
+confirmation `archives/2026-12-02_22-24-02_sweep_tide_v2.csv` (3 variantes, 12
+runs). H2 = `passive_dst_links_only`, H3 = `reinjection_schedule_s=(60,120,600)`
+(v1 : 180, 360, 1200), H4 = `max_syncs_per_minute=None` (v1 : 5, ou 10 en
+variante), H5 = `dial_link_cap=3` (v1 : aucun). Dans les CSV, la ligne
+`defaults` est H2+H3+H4+H5 ; l'ensemble retenu H2+H3+H5 est la variante
+`max_syncs_per_minute=5`.
+
+| Variante | Livraison | ≤ 2 min | Écart ≤ 2 min (par graine) | ≤ 10 min | Latence | p95 | Overhead | Énergie algo | Décision |
+|---|---|---|---|---|---|---|---|---|---|
+| v1 | 99,27 ± 0,03 | 53,2 ± 2,6 | — | 95,9 ± 1,2 | 166 ± 16 | 525 ± 53 | 99,19 ± 0,92 | 38,80 ± 0,71 |  |
+| H2 seule | 99,32 ± 0,24 | 50,7 ± 2,6 | −2,54 (−2,50 / −2,52 / −2,60 / −2,56) | 95,4 ± 1,0 | 176 ± 14 | 548 ± 37 | 92,51 ± 2,80 (×0,93) | 36,54 ± 0,60 (×0,94) | aucun critère |
+| H3 seule | 99,27 ± 0,18 | 54,2 ± 0,7 | +0,97 (−0,57 / +1,84 / +2,02 / +0,58) | 96,4 ± 1,2 | 155 ± 7 | 473 ± 59 | 108,81 ± 1,41 (×1,10) | 38,91 ± 0,72 (×1,00) | aucun critère |
+| H4 seule | 99,33 ± 0,26 | 54,6 ± 2,6 | +1,31 (+1,20 / +0,84 / +2,20 / +0,99) | 96,1 ± 1,6 | 162 ± 17 | 518 ± 68 | 102,09 ± 2,24 (×1,03) | 38,81 ± 0,66 (×1,00) | aucun critère |
+| H5 seule | 99,13 ± 0,27 | 53,2 ± 3,3 | −0,00 (−0,57 / −1,57 / +2,08 / +0,06) | 96,0 ± 1,5 | 165 ± 20 | 515 ± 55 | 72,44 ± 2,53 (×0,73) | 20,49 ± 0,40 (×0,53) | passe E |
+| H4 (10/min) seule | 99,27 ± 0,14 | 55,0 ± 1,1 | +1,70 (+0,36 / +2,40 / +3,12 / +0,93) | 95,7 ± 1,9 | 162 ± 15 | 530 ± 82 | 101,78 ± 1,43 (×1,03) | 38,82 ± 0,68 (×1,00) | aucun critère |
+| H2+H3+H4+H5 | 99,42 ± 0,26 | 55,8 ± 4,2 | +2,58 (+4,17 / +1,45 / +3,47 / +1,22) | 97,1 ± 1,0 | 148 ± 17 | 448 ± 79 | 80,80 ± 2,55 (×0,81) | 18,77 ± 0,26 (×0,48) | H4 rejetée par retrait |
+| **H2+H3+H5 (retenue)** | 99,41 ± 0,40 | 54,7 ± 3,4 | +1,47 (+1,36 / +0,00 / +2,60 / +1,92) | 97,0 ± 1,0 | 150 ± 19 | 445 ± 86 | 77,75 ± 3,11 (×0,78) | 18,83 ± 0,19 (×0,49) | **retenue (E)** |
+| H3+H5 (sans H2) | 99,40 ± 0,28 | 54,7 ± 2,0 | +1,44 (+0,73 / +1,23 / +2,95 / +0,87) | 97,1 ± 0,8 | 150 ± 15 | 433 ± 56 | 82,22 ± 1,32 (×0,83) | 20,97 ± 0,14 (×0,54) |  |
+| H2+H5 (sans H3) | 99,37 ± 0,15 | 52,4 ± 3,7 | −0,86 (−0,26 / −2,35 / −0,23 / −0,58) | 96,1 ± 1,7 | 167 ± 24 | 505 ± 84 | 67,71 ± 2,63 (×0,68) | 17,97 ± 0,33 (×0,46) |  |
+| H2+H3 (sans H5) | 99,38 ± 0,30 | 52,6 ± 2,5 | −0,67 (−1,15 / −1,06 / −0,23 / −0,23) | 96,4 ± 1,8 | 158 ± 16 | 482 ± 90 | 103,79 ± 3,15 (×1,05) | 37,35 ± 0,69 (×0,96) |  |
+| H3+H4+H5 (sans H2) | 99,46 ± 0,23 | 55,9 ± 2,3 | +2,64 (+2,09 / +2,24 / +3,52 / +2,73) | 97,0 ± 1,0 | 148 ± 16 | 439 ± 53 | 84,82 ± 1,95 (×0,86) | 20,97 ± 0,23 (×0,54) |  |
+| H2+H4+H5 (sans H3) | 99,25 ± 0,20 | 52,9 ± 3,9 | −0,35 (−1,04 / −2,29 / +0,64 / +1,28) | 95,7 ± 1,6 | 169 ± 26 | 525 ± 84 | 70,19 ± 2,82 (×0,71) | 18,04 ± 0,29 (×0,46) |  |
+| H2+H3+H5 + H4 à 10 | 99,49 ± 0,32 | 56,9 ± 2,8 | +3,69 (+3,28 / +2,74 / +5,43 / +3,32) | 97,3 ± 1,3 | 142 ± 21 | 434 ± 89 | 80,72 ± 2,34 (×0,81) | 18,84 ± 0,32 (×0,49) |  |
+| H2+H3+H4 (sans H5) | 99,48 ± 0,19 | 55,5 ± 3,3 | +2,27 (+1,36 / +0,89 / +3,18 / +3,66) | 96,8 ± 1,3 | 149 ± 16 | 461 ± 83 | 106,71 ± 3,27 (×1,08) | 37,34 ± 0,52 (×0,96) |  |
+
+**`horizon`** : `archives/2026-12-02_14-29-42_sweep_horizon_v2.csv`, 8
+variantes. H6 = `useful_links_only`, H2 = `announce_load_share=0.1`,
+H3 = `fair_truncation`. La ligne `defaults` du CSV est la v1.
+
+| Variante | Livraison | ≤ 2 min | Écart ≤ 2 min (par graine) | ≤ 10 min | Latence | p95 | Overhead | Énergie algo | Décision |
+|---|---|---|---|---|---|---|---|---|---|
+| v1 | 99,19 ± 0,19 | 30,5 ± 1,8 | — | 97,4 ± 0,4 | 198 ± 10 | 442 ± 36 | 184,72 ± 8,69 | 43,01 ± 0,94 |  |
+| **H6 `useful_links_only`** | 99,33 ± 0,36 | 45,4 ± 3,8 | +14,92 (+11,84 / +17,27 / +13,69 / +16,87) | 98,8 ± 0,6 | 149 ± 5 | 324 ± 7 | 154,13 ± 9,34 (×0,83) | 31,24 ± 1,07 (×0,73) | **retenue (L+E)** |
+| H2 `announce_load_share` | 98,82 ± 0,23 | 26,2 ± 2,4 | −4,33 (−4,22 / −4,36 / −5,03 / −3,72) | 95,6 ± 0,7 | 225 ± 8 | 518 ± 25 | 168,24 ± 8,68 (×0,91) | 42,28 ± 0,88 (×0,98) | rejetée (garde-fou livraison) |
+| H3 `fair_truncation` | 98,97 ± 0,43 | 26,1 ± 0,8 | −4,37 (−5,06 / −3,91 / −3,76 / −4,77) | 97,2 ± 1,1 | 208 ± 11 | 450 ± 29 | 181,80 ± 8,62 (×0,98) | 42,83 ± 0,84 (×1,00) | rejetée (garde-fou livraison) |
+| H6 + H3 | 99,27 ± 0,29 | 38,3 ± 3,3 | +7,73 (+4,85 / +8,11 / +7,80 / +10,18) | 98,6 ± 0,7 | 163 ± 8 | 346 ± 24 | 152,86 ± 13,64 (×0,83) | 31,48 ± 1,13 (×0,73) | H3 non retenue |
+| H6 + H2 | 99,19 ± 0,73 | 41,5 ± 3,9 | +11,02 (+7,77 / +11,85 / +10,57 / +13,90) | 98,1 ± 0,7 | 165 ± 11 | 382 ± 17 | 138,02 ± 17,01 (×0,75) | 30,03 ± 1,24 (×0,70) | H2 non retenue |
+| H2 + H3 | 98,44 ± 0,19 | 22,5 ± 2,8 | −8,01 (−8,29 / −7,04 / −9,47 / −7,21) | 94,4 ± 1,0 | 245 ± 14 | 565 ± 43 | 165,15 ± 14,01 (×0,89) | 42,18 ± 0,89 (×0,98) | rejetées |
+| H6 + H2 + H3 | 99,05 ± 0,43 | 35,2 ± 3,4 | +4,69 (+1,77 / +5,37 / +4,39 / +7,21) | 97,6 ± 0,8 | 189 ± 12 | 445 ± 37 | 140,31 ± 11,13 (×0,76) | 32,73 ± 1,17 (×0,76) | H2 et H3 non retenues |
+
+#### 4.4.2 Validation, v1 → v2
+
+`tide` et `horizon` : adoption 0,5, graines 42 1 2 3
+(`archives/2026-12-03_09-04-24_comparaison_small.csv` et
+`archives/2026-12-02_23-50-32_comparaison_small.csv`). `gossip_a_v2` et
+`gossip_a_v2_eco` : **une seule graine** (42), scénario de réglage (adoption
+0,25), `archives/2026-12-02_22-56-29_comparaison_small.csv` : pas d'IC. À graine
+égale la v1 et la v2 voient les mêmes messages (le script le vérifie).
+
+| Algo | Version | Livraison | ≤ 2 min | ≤ 10 min | Latence | p95 | Overhead | Énergie algo |
+|---|---|---|---|---|---|---|---|---|
+| gossip_a | v1 | 99.57 | 53.7 | 99.4 | 134 | 333 | 496.42 | 39.83 |
+| **gossip_a_v2** | **v2** | **99.57** | 58.2 | 99.3 | 125 | 329 | 403.27 | 36.49 |
+| gossip_a | v1 | 99.57 | 53.7 | 99.4 | 134 | 333 | 496.42 | 39.83 |
+| **gossip_a_v2_eco** | **v2** | **99.51** | 52.7 | 99.1 | 140 | 355 | 359.16 | 25.26 |
+| tide | v1 | 98.90 ± 0.52 | 45.1 ± 2.2 | 93.1 ± 1.3 | 207 ± 14 | 643 ± 49 | 152.81 ± 2.76 | 38.33 ± 0.38 |
+| **tide_v2** | **v2** | **99.20 ± 0.32** | 48.9 ± 2.3 | 95.6 ± 1.3 | 175 ± 16 | 524 ± 70 | 97.32 ± 5.07 | 17.60 ± 0.46 |
+| horizon | v1 | 98.48 ± 0.55 | 23.1 ± 2.2 | 94.3 ± 1.4 | 243 ± 14 | 570 ± 39 | 329.07 ± 17.43 | 42.32 ± 0.38 |
+| **horizon_v2** | **v2** | **98.96 ± 0.37** | 33.3 ± 2.1 | 97.3 ± 0.8 | 190 ± 6 | 423 ± 15 | 291.81 ± 12.39 | 36.69 ± 0.43 |
+
+Écart apparié v2 − v1 (points pour les parts, unités pour le reste ; entre
+parenthèses : rapport v2 / v1 ; ≤ 2 min par graine dans l'ordre 42 / 1 / 2 / 3) :
+
+| Algo | Livraison | ≤ 2 min | ≤ 10 min | Latence | p95 | Overhead | Énergie algo |
+|---|---|---|---|---|---|---|---|
+| `gossip_a_v2` | +0,00 | +4,44 (+4,44) | −0,12 | −9,11 | −4,39 (×0,99) | −93,15 (×0,81) | −3,35 (×0,92) |
+| `gossip_a_v2_eco` | −0,06 | −1,05 (−1,05) | −0,37 | +6,21 | +21,48 (×1,06) | −137,26 (×0,72) | −14,57 (×0,63) |
+| `tide_v2` | +0,30 ± 0,21 | +3,82 ± 0,91 (+3,36 / +4,64 / +3,54 / +3,73) | +2,50 ± 0,47 | −31,68 ± 4,03 | −119,18 ± 29,48 (×0,81) | −55,49 ± 3,61 (×0,64) | −20,72 ± 0,37 (×0,46) |
+| `horizon_v2` | +0,48 ± 0,34 | +10,16 ± 0,57 (+10,34 / +10,37 / +10,31 / +9,62) | +3,04 ± 1,05 | −52,63 ± 8,61 | −146,88 ± 33,64 (×0,74) | −37,26 ± 11,44 (×0,89) | −5,63 ± 0,44 (×0,87) |
+
+- `tide_v2` et `horizon_v2` : le critère complet est confirmé graine par graine
+  (L et E, garde-fous tenus). La graine 42, jamais vue au réglage, donne
+  +3,36 points en ≤ 2 min pour `tide_v2` (énergie algo ×0,45) et +10,34 pour
+  `horizon_v2`.
+- `gossip_a_v2` passe L et E (énergie ×0,92) ; `gossip_a_v2_eco` passe E
+  (×0,63) avec −1,05 point en ≤ 2 min, sans `ALERTE LATENCE` contre la v1
+  (seuils : −2 points, p95 ×1,20 ; p95 ×1,06).
+- Aucun garde-fou n'est touché : aucun overhead ni énergie algo au-dessus de
+  la v1.
+
+#### 4.4.3 Graphiques (validation ; gossip : graine 42, scénario de réglage)
+
+Barres grises : v1. Barres bleues : v2. Les six v2 y figurent (les deux de la
+vague 1 incluses) ; la v1 de `gossip_a` est commune à ses deux v2.
+
+```mermaid
+---
+config:
+  themeVariables:
+    xyChart:
+      plotColorPalette: "#8a94a6, #2a6fbb"
+---
+xychart-beta
+    title "Part des messages livrés en 2 min au plus (%), v1 contre v2"
+    x-axis ["dasfv v1", "dasfv_v2", "spray_wait v1", "spray_wait_v2", "gossip_a v1", "gossip_a_v2", "gossip_a_v2_eco", "tide v1", "tide_v2", "horizon v1", "horizon_v2"]
+    y-axis "Livrés en 2 min au plus (% des messages créés)" 0 --> 60
+    bar [20.9, 0, 19.9, 0, 53.7, 0, 0, 45.1, 0, 23.1, 0]
+    bar [0, 29.6, 0, 36.5, 0, 58.2, 52.7, 0, 48.9, 0, 33.3]
+```
+
+```mermaid
+---
+config:
+  themeVariables:
+    xyChart:
+      plotColorPalette: "#8a94a6, #2a6fbb"
+---
+xychart-beta
+    title "Énergie algo par téléphone (mAh), v1 contre v2"
+    x-axis ["dasfv v1", "dasfv_v2", "spray_wait v1", "spray_wait_v2", "gossip_a v1", "gossip_a_v2", "gossip_a_v2_eco", "tide v1", "tide_v2", "horizon v1", "horizon_v2"]
+    y-axis "Énergie algo (mAh par téléphone)" 0 --> 50
+    bar [41.7, 0, 44.3, 0, 39.8, 0, 0, 38.3, 0, 42.3, 0]
+    bar [0, 41.6, 0, 12.3, 0, 36.5, 25.3, 0, 17.6, 0, 36.7]
+```
+
+Valeurs : celles des tables du §4.1 et du §4.4.2, arrondies au dixième
+(`scripts/check_optimisation_v2.py` les recalcule).
 
 ## 5. Règles retenues et rejetées
 
@@ -263,6 +457,77 @@ retirées du code.
   champ ignore la destination pour 64 % des porteurs à 2-5 sauts.
   Sa marge est sur la part ≤ 2 min (30,5 %), pas sur la livraison.
 
+### 5.4 `gossip_a_v2` et `gossip_a_v2_eco`
+
+Ablation `archives/2026-12-02_20-26-50_sweep_gossip_a_v2.csv`, graines 1 à 4
+(tableau du §4.4.1). Écart en points contre la v1 (≤ 2 min : 49,2 %).
+
+- **B4** `reserved_dst_slots` : au plus `max_links - B4` liens vers des
+  non-destinataires, donc des places gardées pour les destinations. Elles
+  ne le sont que pour les **messages propres** du
+  porteur : GOSSIP-A adresse anonymement, un relais ne sait pas à qui est
+  une copie qu'il porte (décision de l'orchestrateur en relecture). Sans
+  plafond de liens, aucune réserve n'est faite.
+  - B4 = 1 : ≤ 2 min +5,57 points (+5,16 / +3,86 / +7,22 / +6,05), passe
+    L ; overhead ×0,84, énergie algo ×0,92, livraison +0,10.
+  - B4 = 3 : énergie algo ×0,61 (baisse sur 4 graines sur 4), passe E, mais
+    ≤ 2 min −2,61 points : **`ALERTE LATENCE`**, arrêt, l'utilisateur décide.
+- **B1** `link_choice="least_recent"` : les places restantes vont d'abord
+  aux pairs sans lien récent (tri par ancienneté du dernier lien, puis
+  distance). Seule : +1,20 point en ≤ 2 min, énergie ×1,01 : aucun gain.
+  Ajoutée à B4 = 1 : +0,60 point, overhead ×1,15 : aucun gain.
+  Ajoutée à B4 = 3 : ≤ 2 min +2,37 points (+3,18 / +3,58 / +2,83 / −0,12),
+  mais overhead ×1,22 et une graine négative : **B1 échoue au test de
+  retrait** (de justesse).
+- **Décision de l'utilisateur, le 2 déc. : garder deux versions.**
+  - `gossip_a_v2` : B4 = 1 (latence). Défauts `reserved_dst_slots=1`,
+    `link_choice="nearest"`.
+  - `gossip_a_v2_eco` : B4 = 3 + B1 (énergie), B1 gardée malgré l'échec de
+    justesse. Contre la v1 : ≤ 2 min −0,24 point, énergie ×0,64, overhead
+    ×0,73, p95 ×1,04. Contre `gossip_a_v2` : ≤ 2 min −5,81 points, énergie
+    ×0,69.
+- Validation : voir le §4.4.2 (graine 42 seule).
+
+### 5.5 `tide_v2`
+
+Ablation `archives/2026-12-02_18-24-59_sweep_tide_v2.csv` et confirmation
+`archives/2026-12-02_22-24-02_sweep_tide_v2.csv` (tableau du §4.4.1). Seule,
+aucune idée ne passe L ; H5 passe E.
+
+- **H2** `passive_dst_links_only` : retenue, mais pour l'énergie. Seule :
+  ≤ 2 min −2,54 points, énergie ×0,94. Retirée de H2+H3+H5 : énergie
+  ×0,90 (baisse sur chaque graine), passe E de justesse.
+- **H3** `reinjection_schedule_s=(60,120,600)` : retenue. Seule : +0,97 point
+  (−0,57 sur une graine). Retirée de H2+H3+H5 : ≤ 2 min +2,32 points (+1,62 /
+  +2,35 / +2,83 / +2,50), passe L, énergie ×1,05.
+- **H5** `dial_link_cap=3` : retenue. Seule : énergie ×0,53, livraison −0,14.
+  Retirée de H2+H3+H5 : ≤ 2 min +2,14 points, énergie ×0,50, passe L et E.
+- **H4** `max_syncs_per_minute=None` : **rejetée**. Seule : +1,31 point ; à
+  10 par minute : +1,70 ; retirée de H2+H3+H4+H5 : +1,11 (−0,70 sur une
+  graine). Elle ne passe pas L par retrait.
+- **Ensemble retenu H2+H3+H5** : ≤ 2 min +1,47 point, énergie ×0,49 (baisse
+  sur 4 graines sur 4), overhead ×0,78, livraison +0,14 : retenu sur
+  **E** au réglage. Le sweep de confirmation (12 runs : l'ensemble moins H2,
+  moins H3, moins H5) donne les trois retraits ci-dessus. Validation : L et E
+  (§4.4.2).
+
+### 5.6 `horizon_v2`
+
+Ablation `archives/2026-12-02_14-29-42_sweep_horizon_v2.csv` (tableau du
+§4.4.1). Contre la v1 (≤ 2 min : 30,5 %).
+
+- **H6** `useful_links_only` : **retenue**, seule. ≤ 2 min +14,92 points
+  (+11,84 / +17,27 / +13,69 / +16,87), énergie ×0,73, overhead ×0,83,
+  livraison +0,14 : passe L et E. Retirée de H6+H2+H3 : +12,69 points.
+- **H2** `announce_load_share=0.1` : **rejetée**. Seule : ≤ 2 min −4,33
+  points, livraison −0,37 (garde-fou de livraison, −0,2 point).
+- **H3** `fair_truncation` : **rejetée**. Seule : ≤ 2 min −4,37 points,
+  livraison −0,23 (garde-fou).
+- Retraits dans H6+H2+H3 : H2 apporte −3,05 points, H3 −6,34 : aucune ne
+  passe L ni E.
+- **H1 et H5** : retirées en relecture, avant tout code.
+- Défaut de `horizon_v2` : `useful_links_only=True`.
+
 ## 6. Points à trancher par l'utilisateur
 
 a. **`dasfv` : H3 avec H1.**
@@ -286,7 +551,7 @@ b. **`spray_wait` : H2 et H3.**
    - À garder si l'énergie ou la livraison comptent plus que l'overhead
      en transmissions.
 
-c. **Autre critère pour `gossip_a`, `tide` et `horizon`.** Avec le critère
+c. **[Traité] Autre critère pour `gossip_a`, `tide` et `horizon`.** Avec le critère
    actuel, rien n'est possible. Les specs listent déjà des candidats si le
    critère change :
    - **part ≤ 2 min** :
@@ -306,12 +571,25 @@ c. **Autre critère pour `gossip_a`, `tide` et `horizon`.** Avec le critère
 
    Validation : `tide` et `horizon` sur le scénario de validation ;
    `gossip_a` sur le scénario de réglage avec la graine 42.
+   Résultats : §4.4 et §5.4 à §5.6.
 
-d. **Pas de baseline de validation pour `gossip_a`.** Un run à l'adoption
+d. **[Traité] Pas de baseline de validation pour `gossip_a`.** Un run à l'adoption
    0,5 dépasse 10 h. Celui de la graine 1 n'avait pas fini après 7 h 36, à
    6 500 s simulées sur 8 100. La cause probable est la synchronisation des
    jetons de purge (spec `gossip_a` §3.5). C'est sans effet sur la décision,
    prise au réglage. À lancer seulement si un nouveau critère le demande.
+   **Traité** : `gossip_a` a été validé au réglage, à la graine 42, par choix
+   de l'utilisateur (§4.4.2). **Le scénario adoption 0,5 reste non fait pour
+   `gossip_a`.**
+
+e. **Liens composés à l'aveugle vers des voisins qui auraient servi.**
+   - H6 d'`horizon` (`useful_links_only`) abandonne aussi les liens vers les
+     voisins qui auraient servi (`met_dst`, focus) : seules les destinations
+     visibles sont composées. H2 de `tide` abandonne de même les liens vers
+     des îlots. Les pertes éventuelles de livraison sont dans les chiffres
+     du §4.4 (livraison +0,48 et +0,30 point en validation).
+   - Gardé tel quel : filtrer sur ce que ces voisins « auraient fait »
+     serait un oracle, le porteur ne le sait pas.
 
 ## 7. Limites
 
@@ -332,13 +610,21 @@ d. **Pas de baseline de validation pour `gossip_a`.** Un run à l'adoption
    estimés (`docs/energie/consommation.md`).
    - La division par 3,6 de `spray_wait_v2` vient de liens qui ne s'ouvrent
      plus ; elle hérite de cette estimation.
-3. **La perte de port est estimée** : aucune mesure de banc derrière les
+3. **Les gains de la vague 2 reposent aussi sur la découverte parfaite
+   des voisins** : H6 d'`horizon`, H2 de `tide` et B4 de `gossip_a`
+   choisissent leurs liens d'après des voisins connus à la seconde et sans
+   coût. Là aussi, ce sont des bornes hautes. L'énergie de connexion, qui
+   domine l'énergie algo des trois (§4.4), repose sur des coûts estimés
+   (`docs/energie/consommation.md`) ; les divisions d'énergie (`tide_v2`
+   ×0,46, `gossip_a_v2_eco` ×0,63) en héritent. La validation de
+   `gossip_a` tient sur une graine.
+4. **La perte de port est estimée** : aucune mesure de banc derrière les
    bins (0 / 5 / 10 dB).
-4. **Le scénario est réduit** : 3 600 s mesurées au lieu de 12 600 s, un
+5. **Le scénario est réduit** : 3 600 s mesurées au lieu de 12 600 s, un
    seul site (`small`), 1 000 puis 2 000 téléphones.
-5. **L'adoption est tirée par groupe d'amis entier**, à une seule valeur
+6. **L'adoption est tirée par groupe d'amis entier**, à une seule valeur
    par scénario (0,25 puis 0,5) : pas de matrice d'adoption.
-6. **Aucune validation contre des traces réelles** : mobilité, trafic et
+7. **Aucune validation contre des traces réelles** : mobilité, trafic et
    radio restent des modèles.
 
 ## 8. Incidents
@@ -360,6 +646,18 @@ d. **Pas de baseline de validation pour `gossip_a`.** Un run à l'adoption
 - **Limite d'API** : elle a interrompu des agents. Ils ont été repris sans
   perte.
 
+Vague 2 :
+
+- **Limite d'API de 5 h** atteinte vers 13 h le 2 déc. : trois agents
+  relancés après la levée, sans perte.
+- **Deux revues de code** (plugin `code-review`) ont trouvé des points
+  importants, corrigés avant validation :
+  - `horizon` : les bornes étaient exclues du filtre (corrigé), doc corrigée ;
+  - `gossip_a` : pas de réserve de places sans plafond de liens ; fiche
+    `gossip_a_v2_eco.md` ajoutée.
+- **`tide`** : la revue n'a donné que de la doc et le script de verdict.
+- **Aucun OOM** pendant la vague 2 (pics en §9).
+
 ## 9. Temps de calcul VM
 
 Les sweeps ont une colonne `wall_s` par run : ces durées sont **mesurées**.
@@ -378,7 +676,25 @@ les horodatages des archives, les lancements s'étant enchaînés.
 | Validation `dasfv_v2` | 4 | ≈ 1 h 13 (run max 4 357 s) | 4,73 h | `wall_s` |
 | Validation `spray_wait_v2` | 4 | ≈ 1 h 15 | — | estimation |
 
-**Total** : environ **15 h 45 d'occupation de la VM**, hors mesures du
+Vague 2 (lancements enchaînés un par un, chacun dans un
+`systemd-run --scope -p MemoryMax=36G`, chacun dans son worktree VM). Temps
+écoulé : écart entre les horodatages des archives. Somme des runs : `wall_s`
+(sweeps seulement).
+
+| Lancement | Runs | Temps écoulé | Somme des runs | Pic mémoire |
+|---|---|---|---|---|
+| Ablation `horizon` | 32 | 3 h 55 (14 h 29 → 18 h 24) | 43,2 h | 8,1 Go |
+| Ablation `tide` | 48 | 2 h 02 (18 h 24 → 20 h 26) | 23,8 h | 2,9 Go |
+| Ablation `gossip_a` | 24 | 1 h 58 (20 h 26 → 22 h 24) | 22,2 h | 4,4 Go |
+| Confirmation `tide` | 12 | 0 h 32 (22 h 24 → 22 h 56) | 6,2 h | 2,6 Go |
+| Validation `gossip_a` | 3 | 0 h 54 (22 h 56 → 23 h 50) | — | 1 Go |
+| Validation `horizon` | 4 | 4 h 13 (23 h 50 → 04 h 03) | — | 5,7 Go |
+| Validation `tide` | 4 | 1 h 09 (09 h 04 → 10 h 13, 3 déc.) | — | 2,7 Go |
+
+**Total vague 2** : **14 h 43 d'occupation de la VM** (du 2 déc. 14 h 29 au
+3 déc. 04 h 03, plus la validation `tide`), soit 30 h 28 avec la vague 1.
+
+**Total vague 1** : environ **15 h 45 d'occupation de la VM**, hors mesures du
 30 nov. et hors le run `gossip_a` de validation abandonné. Les seuls temps
 mesurés font 38,6 h de runs, dont l'essentiel en parallèle sur 12 cœurs.
 
@@ -390,6 +706,9 @@ mesurés font 38,6 h de runs, dont l'essentiel en parallèle sur 12 cœurs.
   - les merges de `feat/dasfv-v2` et `feat/spray_wait-v2`.
 - **`feat/dasfv-v2` et `feat/spray_wait-v2`** : branches de travail de
   chaque v2, déjà fusionnées dans `feat/algos-v2`.
+- **Vague 2** : `feat/gossip_a-v2`, `feat/tide-v2` et `feat/horizon-v2`,
+  fusionnées dans `feat/algos-v2` (commits de merge `62b2fa0`, `69bbedf` et
+  `7ba04c1`). 644 tests verts après la fusion. Les worktrees sont conservés.
 
 ## 11. Démarche
 
@@ -408,8 +727,26 @@ toutes les simulations sur la VM : une seule à la fois, dans tmux, sous
 | 5. Validation et bilan | Chaque v2 retenue est relancée sur le scénario de validation (adoption 0,5, graines 42, 1, 2, 3, dont 42 jamais vue au réglage). Un vérificateur indépendant contrôle le tout, puis ce bilan est rédigé. | ce document |
 
 Les trois algos arrêtés à la porte (`gossip_a`, `tide`, `horizon`) ont
-leur diagnostic, leur spec et leur plan. Leurs hypothèses sont prêtes si le
-critère change (§6).
+leur diagnostic, leur spec et leur plan. Leurs hypothèses étaient prêtes si
+le critère changeait ; il a changé le 1er déc. (§6 c).
+
+**Vague 2** (2-3 déc.), même méthode, avec le critère « latence OU énergie » :
+
+1. **Plans révisés par trois agents** (un par algo), pour le nouveau
+   critère.
+2. **Relecture indépendante en deux tours** de chaque plan : c'est là que
+   la règle `ALERTE LATENCE` et la restriction de B4 aux messages propres
+   ont été décidées.
+3. **Implémentation par des agents, dans un worktree par algo**
+   (`feat/gossip_a-v2`, `feat/tide-v2`, `feat/horizon-v2`), une idée = un
+   paramètre du constructeur.
+4. **Choix du modèle par tâche**, à la demande de l'utilisateur : Opus pour la
+   conception et les relectures, Sonnet pour l'implémentation et les docs,
+   Haiku pour les mises à jour mécaniques.
+5. **Ablations puis validations** sur la VM (§2, §4.4, §9), une à la fois.
+6. **Revues de code** par le plugin `code-review` (§8).
+7. **Fusion** dans `feat/algos-v2` avec le skill
+   `finishing-a-development-branch` (§10).
 
 ## 12. Tests et vérifications
 
@@ -429,6 +766,13 @@ critère change (§6).
   - l'ordre de base est gardé pendant le spray ;
   - un message tout juste créé compte comme en spray ;
   - un buffer vide n'appelle personne.
+- `tests/test_routing_gossip_a_v2.py` (15 tests), `tests/test_routing_tide_v2.py`
+  (7 tests) et `tests/test_routing_horizon_v2.py` (8 tests) : vague 2. Chacun
+  vérifie que toutes les idées coupées redonnent la v1, que le registre et
+  `sweep_routing.py` construisent la classe, puis chaque idée dans sa
+  condition d'effet (places réservées, liens vers les non-destinataires,
+  réinjection dès 60 s, plafond de liens, liens inutiles d'un porteur en
+  attente) et hors condition.
 - `tests/test_archive.py` : les fichiers non suivis sous `archives/` ne
   marquent plus le run `dirty`.
 - `tests/test_metrics.py` : parts livrées en ≤ 2 et ≤ 10 min.
@@ -441,7 +785,8 @@ passait aussi sans la règle et a été corrigé au tour 2. Les tests des idées
 rejetées (H3 de `dasfv`, H2 et H3 de `spray_wait`) ont été retirés avec
 leur code.
 
-**Suite complète** : `pytest` (610 tests verts) et `ruff check .` (propre)
+**Suite complète** : `pytest` (610 tests verts après la vague 1, 644 après
+la fusion de la vague 2) et `ruff check .` (propre)
 passent à chaque commit et sur la tête de branche.
 
 **Non-régression v1** :
