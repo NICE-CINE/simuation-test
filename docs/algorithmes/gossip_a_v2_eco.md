@@ -11,3 +11,7 @@ overhead x0,73, livraison et part en 2 min inchangees.
 
 Principe, diagramme, forces, faiblesses et references : fiche commune
 `docs/algorithmes/gossip_a_v2.md`.
+
+## Validation
+
+Graine 42 seule, scenario de reglage (adoption 0,25), chiffres du CSV de `archives/2026-12-02_22-56-29_comparaison_small.csv` : energie algo x0,63, overhead x0,72, livraison -0,06 point, <= 2 min -1,05 point, p95 x1,06, sans alerte de latence. Une seule graine : le sens est confirme, pas la marge.

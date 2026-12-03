@@ -88,7 +88,18 @@ Scenario de reglage, graines 1 a 4, contre la v1 (archive
 - Energie de connexion sur des couts estimes (`docs/energie/consommation.md`).
 - `gossip_a_v2_eco` : les 3 places reservees ralentissent la propagation
   (part en 2 min inchangee, pas amelioree) ; le gain est d'energie.
-- Pas encore valide a la graine 42 (a venir).
+
+## Validation
+
+Archive : `archives/2026-12-02_22-56-29_comparaison_small.csv` (+ `.json`, commit `4e88ec4`, `dirty: False`). Scenario de **reglage** (adoption 0,25), **graine 42 seule**, n = 1. Chiffres recalcules depuis le CSV ; ecarts contre la v1 entre parenthèses.
+
+| Variante | Livraison | <= 2 min | <= 10 min | Latence / p95 | Overhead | Energie algo (mAh) | Verdict |
+|---|---|---|---|---|---|---|---|
+| v1 (`gossip_a`) | 99,57 % | 53,7 % | 99,4 % | 134 s / 333 s | x1,00 | 39,83 | - |
+| `gossip_a_v2` | 99,57 % (+0) | 58,2 % (+4,44) | 99,3 % (-0,12) | 125 s / 329 s | x0,81 | 36,49 (x0,92) | PASS L |
+| `gossip_a_v2_eco` | 99,51 % (-0,06) | 52,7 % (-1,05) | 99,1 % (-0,37) | 140 s / 355 s (p95 x1,06) | x0,72 | 25,26 (x0,63) | PASS E |
+
+Le sens est confirme pour les deux versions (L pour `gossip_a_v2`, E pour `gossip_a_v2_eco`), garde-fous tenus, sans alerte de latence. Limite : une seule graine, sans marge graine par graine ; le scénario de validation de la mission (adoption 0,5, graines 42 1 2 3) n'est pas fait (plus de 10 h par run pour `gossip_a`).
 
 ## References
 

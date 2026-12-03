@@ -10,7 +10,7 @@
 > graines 1 et 2 (annexe), sans nouveau run. Le nouveau critère rend
 > testable **B4** (places de lien réservées aux destinations, essayée à
 > deux valeurs), avec **B1** (pairs les moins récemment reliés) en
-> complément. Les autres idées sont écartées (§5.0). Code écrit, ablation faite (§7.2), validation à venir. Plan : `docs/superpowers/plans/2026-11-30-gossip_a-v2.md`.
+> complément. Les autres idées sont écartées (§5.0). Code écrit, ablation faite et validée à la graine 42 (§7.2). Plan : `docs/superpowers/plans/2026-11-30-gossip_a-v2.md`.
 
 ## Objectif
 
@@ -613,7 +613,7 @@ fiche.
   transmet aucune copie (B1) ; le run à l'adoption 0,5 est limité par le CPU,
   vraisemblablement par la synchronisation des jetons de purge (C).
 
-### 7.2 Critère latence ou énergie (ablation faite le 2 déc., validation à venir)
+### 7.2 Critère latence ou énergie (ablation et validation faites le 2 déc.)
 
 Ablation : `archives/2026-12-02_20-26-50_sweep_gossip_a_v2.csv` (+ `.json`,
 commit `ad66306`, `dirty: False`), 6 variantes x graines 1 à 4, 24 runs,
@@ -643,8 +643,16 @@ v1 :
   B1, retenue sur E, B1 gardée malgré l'échec de justesse au test de
   retrait : sans elle, l'énergie passerait sans la latence). Registre :
   `gossip_a_v2_eco` juste après `gossip_a_v2`.
-- **Validation à la graine 42 : à venir** (scénario de réglage,
-  `gossip_a gossip_a_v2 gossip_a_v2_eco`).
+- **Validation à la graine 42 (scénario de réglage, adoption 0,25)** : faite.
+Archive : `archives/2026-12-02_22-56-29_comparaison_small.csv` (+ `.json`, commit `4e88ec4`, `dirty: False`). Scénario de **réglage** (adoption 0,25), **graine 42 seule**, n = 1. Chiffres recalculés depuis le CSV ; écarts contre la v1 entre parenthèses.
+
+| Variante | Livraison | ≤ 2 min | ≤ 10 min | Latence / p95 | Overhead | Énergie algo (mAh) | Verdict |
+|---|---|---|---|---|---|---|---|
+| v1 (`gossip_a`) | 99,57 % | 53,7 % | 99,4 % | 134 s / 333 s | ×1,00 | 39,83 | — |
+| `gossip_a_v2` | 99,57 % (±0) | 58,2 % (+4,44) | 99,3 % (−0,12) | 125 s / 329 s | ×0,81 | 36,49 (×0,92) | PASS L |
+| `gossip_a_v2_eco` | 99,51 % (−0,06) | 52,7 % (−1,05) | 99,1 % (−0,37) | 140 s / 355 s (p95 ×1,06) | ×0,72 | 25,26 (×0,63) | PASS E |
+
+Le sens est confirmé pour les deux versions (L pour `gossip_a_v2`, E pour `gossip_a_v2_eco`), garde-fous tenus, sans alerte de latence. Limite : une seule graine, sans marge graine par graine ; le scénario de validation de la mission (adoption 0,5, graines 42 1 2 3) n'est pas fait (plus de 10 h par run pour `gossip_a`).
 
 ## Hors périmètre
 
