@@ -104,7 +104,7 @@ balayages).
 
 Options disponibles :
 - `--routing` : `epidemic` (defaut), `spray_wait`, `spray_wait_v2`, `prophet`,
-  `beacon_priority`, `dasfv`, `dasfv_v2`, `gossip_a`, `bubble_f`, `managed_flood`, `tide`, `tide_g`, `tide_g2`, `fresh_spray`, `geo_spray_focus`, `eco_sf`, `band_fanout`, `bitchat` ou `horizon` (un seul choix a la fois, pas de `|`).
+  `beacon_priority`, `dasfv`, `dasfv_v2`, `gossip_a`, `bubble_f`, `managed_flood`, `tide`, `tide_g`, `tide_g2`, `fresh_spray`, `geo_spray_focus`, `eco_sf`, `band_fanout`, `bitchat`, `horizon` ou `horizon_v2` (un seul choix a la fois, pas de `|`).
   `band_fanout` n'a pas d'option dediee : `main.py` le lance avec ses
   defauts (`fanout=3`, `max_hops=4`, bande 40-60 %, purge activee) et
   `--seed` pour le tirage des relais ; pour faire varier ses parametres,
@@ -217,7 +217,7 @@ pour `compare_algorithms.py`, qui sinon tourne sans bornes). Module :
         [--no-gps-noise] [--max-links 4] [--set traffic.message_ttl_s=900 ...]
 
 Lance automatiquement la matrice {epidemic, spray_wait, spray_wait_v2, prophet,
-beacon_priority, dasfv, dasfv_v2, gossip_a, bubble_f, managed_flood, tide, tide_g, tide_g2, fresh_spray, geo_spray_focus, eco_sf, band_fanout, bitchat, horizon} sans bornes (avec `--with-beacons` : x {avec `--beacon-count` (defaut 6)/sans bornes}) avec le meme seed pour chaque run
+beacon_priority, dasfv, dasfv_v2, gossip_a, bubble_f, managed_flood, tide, tide_g, tide_g2, fresh_spray, geo_spray_focus, eco_sf, band_fanout, bitchat, horizon, horizon_v2} sans bornes (avec `--with-beacons` : x {avec `--beacon-count` (defaut 6)/sans bornes}) avec le meme seed pour chaque run
 (comparabilite equitable) et affiche un tableau comparatif
 (taux de livraison, latence, sauts, overhead, energie, drops).
 
@@ -806,6 +806,13 @@ un fichier par algorithme dans `docs/algorithmes/specs/`.
   copie a `hops >= ttl_hops - horizon_hops` ne se replique plus (reserve
   pour le tirage) ; `select_links` donne les liaisons aux prochains sauts
   d'abord. Spec dans `docs/algorithmes/specs/HORIZON.md`.
+- `horizon_v2` (`routing/horizon_v2.py`) — `horizon` + liens utiles
+  seulement (`useful_links_only`) : un porteur dont aucune copie ne peut
+  plus se repandre ne compose que vers les destinations de ses copies et
+  leurs prochains sauts de tirage. Les deux autres idees testees (periode
+  d'annonce adaptee a la densite, troncature equitable) ont ete rejetees
+  par l'ablation et ne sont pas dans le code. Spec dans
+  `docs/algorithmes/specs/HORIZON-V2.md`.
 - `geo_spray_focus` (`routing/geo_spray_focus.py`) — GSF, Spray-and-Focus
   autonome guide par la derniere position connue du destinataire : budget
   de 2 a 12 copies selon l'aire d'incertitude de l'indice, spray refuse a

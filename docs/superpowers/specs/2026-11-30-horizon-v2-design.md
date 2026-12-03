@@ -1,6 +1,7 @@
 # HORIZON v2 — design
 
-> **Statut** : spec de la phase 2 de la mission « v2 de 5 algorithmes »
+> **Statut** : validée le 3 déc. 2026 (critère « latence ou énergie »
+> passé, PASS-LE, chiffres en §6). Spec de la phase 2 de la mission « v2 de 5 algorithmes »
 > (30 nov. 2026), branche `feat/algos-v2`. Le plan d'implémentation est
 > `docs/superpowers/plans/2026-11-30-horizon-v2.md`.
 >
@@ -500,5 +501,57 @@ Plafond de 0,64 à 0,92 point selon la graine, 0,81 en moyenne (§2.2), et
 au plus ~0,26 point récupérable sur la graine 1 (§2.3 f). Aucun code
 n'avait été écrit.
 
-**Critère du 1er déc. (« latence ou énergie ») : à venir** (balayage
-d'ablation et validation ; plan Tasks 5 à 8).
+**Critère du 1er déc. (« latence ou énergie ») : ablation faite, ensemble
+retenu `F = {useful_links_only=True}` (H6), qui passe L et E.** Validation
+(Task 8) : **validée**, PASS-LE.
+
+Validation (adoption 0,5, graines 42 1 2 3, `horizon_v2` contre
+`horizon` v1 de `archives/2026-11-30_17-59-16_comparaison_small.csv`).
+Archive : `archives/2026-12-02_23-50-32_comparaison_small.csv` (+ `.json`,
+`_resume.csv`, commit 679e296, `dirty` = False). Moyennes sur 4 graines,
+recalculées par script depuis les deux CSV :
+
+| Métrique | v1 `horizon` | v2 `horizon_v2` | Écart |
+|---|---|---|---|
+| Livraison | 98,48 % | 98,96 % | +0,48 point |
+| Livrés ≤ 2 min | 23,11 % | 33,27 % | +10,16 points (+10,37 / +10,31 / +9,62 / +10,34 sur 1 / 2 / 3 / 42) |
+| Livrés ≤ 10 min | 94,30 % | 97,33 % | +3,04 points |
+| Latence moyenne | 242,5 s | 189,9 s | −52,6 s (×0,78) |
+| Overhead | 329,07 | 291,81 | ×0,89 |
+| Énergie algo (mAh/tél.) | 42,32 | 36,69 | ×0,87 |
+
+Critère « latence ou énergie » : gain de la part ≤ 2 min et de l'énergie
+sur chaque graine, garde-fous tenus (livraison, overhead, énergie),
+pas d'`ALERTE LATENCE`. Verdict : PASS-LE (`--validation --retained LE`).
+
+Archive : `archives/2026-12-02_14-29-42_sweep_horizon_v2.csv` (+ `.json`,
+code `e699957`, `dirty` = False), scénario de réglage, graines 1 à 4,
+`scripts/sweep_routing.py --algorithm horizon_v2`, 12 workers, 8 variantes ×
+4 graines ; pic mémoire 8,1 Go, aucun OOM. La variante `defaults` (= v1)
+reproduit la baseline de §2.2. Chiffres recalculés depuis le CSV ; énergie de
+connexion par téléphone = `avg_algo × total_connection / total_algo`.
+
+Chaque variante contre la v1 (écarts appariés par graine, moyenne sur 4) :
+
+| Variante (idées activées) | ≤ 2 min (%) | écart g1 / g2 / g3 / g4 | Énergie algo | dont connexions | Livraison | Overhead | ≤ 10 min (%) | Latence / p95 (s) | `wall_s` (min) | Verdict |
+|---|---|---|---|---|---|---|---|---|---|---|
+| aucune (v1) | 30,52 | — | 43,01 | 39,06 | 99,19 | 184,72 | 97,44 | 198 / 442 | 99,9 | — |
+| H6 | 45,43 | +11,84 / +17,27 / +13,69 / +16,87 | 31,24 (×0,73) | 27,45 (×0,70) | 99,33 | 154,13 | 98,76 | 149 / 324 | 89,0 | PASS L et E |
+| H2 | 26,18 | −4,22 / −4,36 / −5,03 / −3,72 | 42,28 (×0,98) | 40,55 | 98,82 | 168,24 | 95,56 | 225 / 518 | 75,5 | échec livraison |
+| H3 | 26,14 | −5,06 / −3,91 / −3,76 / −4,77 | 42,83 (×1,00) | 38,90 | 98,97 | 181,80 | 97,19 | 208 / 450 | 98,1 | échec livraison |
+| H2 + H3 | 22,51 | −8,29 / −7,04 / −9,47 / −7,21 | 42,18 (×0,98) | 40,48 | 98,44 | 165,15 | 94,38 | 245 / 565 | 65,4 | échec livraison |
+| H2 + H6 | 41,54 | +7,77 / +11,85 / +10,57 / +13,90 | 30,03 (×0,70) | 28,44 | 99,19 | 138,02 | 98,15 | 165 / 382 | 59,9 | PASS L et E |
+| H3 + H6 | 38,25 | +4,85 / +8,11 / +7,80 / +10,18 | 31,48 (×0,73) | 27,69 | 99,27 | 152,86 | 98,61 | 163 / 346 | 91,3 | PASS L et E |
+| H2 + H3 + H6 | 35,20 | +1,77 / +5,37 / +4,39 / +7,21 | 32,73 (×0,76) | 31,14 | 99,05 | 140,31 | 97,56 | 189 / 445 | 68,2 | PASS L et E |
+
+Retraits (ensemble complet contre ensemble moins une idée, gain de l'idée
+dans l'ensemble) : H2 −3,05 points de ≤ 2 min, H3 −6,34, H6 +12,69 (énergie
+×0,76 contre ×1,0 sans H6). Les retraits de H2 et H3 ne coûtent ni L ni E ;
+celui de H6 coûte L et E. Règle de la Task 5 : seule H6 est candidate (seule
+contre la v1 : PASS ; retrait : coûte L et E).
+
+**Retenu : `F = {useful_links_only=True}`** — ≤ 2 min +14,92 points (positif sur
+chaque graine), énergie algo ×0,73 (en baisse sur chaque graine), livraison
++0,14 point, overhead ×0,83, p95 ×0,73 ; pas d'`ALERTE LATENCE`. `wall_s` de F :
+×0,89. H2 et H3, rejetées (livraison et ≤ 2 min en baisse seules), sont
+retirées du code.

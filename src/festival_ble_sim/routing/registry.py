@@ -13,6 +13,7 @@ from .fresh_spray import FreshSprayRouting
 from .geo_spray_focus import GeoSprayFocusRouting
 from .gossip_a import GossipARouting
 from .horizon import HorizonRouting
+from .horizon_v2 import HorizonV2Routing
 from .managed_flood import ManagedFloodRouting
 from .prophet import ProphetRouting
 from .spray_and_wait import SprayAndWaitRouting
@@ -43,6 +44,7 @@ _FACTORIES: Dict[str, Callable[[int, int], RoutingAlgorithm]] = {
     "band_fanout": lambda seed, copies: BandFanoutRouting(seed=seed),
     "bitchat": lambda seed, copies: BitchatRouting(),
     "horizon": lambda seed, copies: HorizonRouting(),
+    "horizon_v2": lambda seed, copies: HorizonV2Routing(),
 }
 
 ROUTING_NAMES: Tuple[str, ...] = tuple(_FACTORIES)
