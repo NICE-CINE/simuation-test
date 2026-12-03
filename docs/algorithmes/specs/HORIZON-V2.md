@@ -59,4 +59,20 @@ Ablation, scénario de réglage (`archives/2026-12-02_14-29-42_sweep_horizon_v2.
 
 Points d'attention : la purge par acks est plus lente (moins de connexions, donc des acks qui circulent moins vite) ; `buffer_eviction_count` passe de 169 / 446 / 91 / 137 (v1, graines 1 à 4) à 4 / 26 / 0 / 18 avec `useful_links_only`.
 
-Validation (adoption 0,5, graines 42 1 2 3) : à venir.
+Validation (adoption 0,5, graines 42 1 2 3) : **validée**, PASS-LE. Archive
+`archives/2026-12-02_23-50-32_comparaison_small.csv` (+ `.json`, `_resume.csv`),
+contre `horizon` v1 de `archives/2026-11-30_17-59-16_comparaison_small.csv`.
+Moyennes sur 4 graines, recalculées par script depuis les deux CSV :
+
+| Métrique | v1 `horizon` | v2 `horizon_v2` | Écart |
+|---|---|---|---|
+| Livraison | 98,48 % | 98,96 % | +0,48 point |
+| Livrés ≤ 2 min | 23,11 % | 33,27 % | +10,16 points |
+| Livrés ≤ 10 min | 94,30 % | 97,33 % | +3,04 points |
+| Latence moyenne | 242,5 s | 189,9 s | −52,6 s |
+| Overhead | 329,07 | 291,81 | ×0,89 |
+| Énergie algo (mAh/tél.) | 42,32 | 36,69 | ×0,87 |
+
+Le gain sur la part ≤ 2 min (+10,3 / +10,3 / +9,6 / +10,3 points) et sur
+l'énergie tient sur chaque graine ; les garde-fous tiennent et aucune
+`ALERTE LATENCE`.

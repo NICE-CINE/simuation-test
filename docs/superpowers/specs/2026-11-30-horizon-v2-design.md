@@ -1,6 +1,7 @@
 # HORIZON v2 — design
 
-> **Statut** : spec de la phase 2 de la mission « v2 de 5 algorithmes »
+> **Statut** : validée le 3 déc. 2026 (critère « latence ou énergie »
+> passé, PASS-LE, chiffres en §6). Spec de la phase 2 de la mission « v2 de 5 algorithmes »
 > (30 nov. 2026), branche `feat/algos-v2`. Le plan d'implémentation est
 > `docs/superpowers/plans/2026-11-30-horizon-v2.md`.
 >
@@ -502,7 +503,26 @@ n'avait été écrit.
 
 **Critère du 1er déc. (« latence ou énergie ») : ablation faite, ensemble
 retenu `F = {useful_links_only=True}` (H6), qui passe L et E.** Validation
-(Task 8) : à venir.
+(Task 8) : **validée**, PASS-LE.
+
+Validation (adoption 0,5, graines 42 1 2 3, `horizon_v2` contre
+`horizon` v1 de `archives/2026-11-30_17-59-16_comparaison_small.csv`).
+Archive : `archives/2026-12-02_23-50-32_comparaison_small.csv` (+ `.json`,
+`_resume.csv`, commit 679e296, `dirty` = False). Moyennes sur 4 graines,
+recalculées par script depuis les deux CSV :
+
+| Métrique | v1 `horizon` | v2 `horizon_v2` | Écart |
+|---|---|---|---|
+| Livraison | 98,48 % | 98,96 % | +0,48 point |
+| Livrés ≤ 2 min | 23,11 % | 33,27 % | +10,16 points (+10,37 / +10,31 / +9,62 / +10,34 sur 1 / 2 / 3 / 42) |
+| Livrés ≤ 10 min | 94,30 % | 97,33 % | +3,04 points |
+| Latence moyenne | 242,5 s | 189,9 s | −52,6 s (×0,78) |
+| Overhead | 329,07 | 291,81 | ×0,89 |
+| Énergie algo (mAh/tél.) | 42,32 | 36,69 | ×0,87 |
+
+Critère « latence ou énergie » : gain de la part ≤ 2 min et de l'énergie
+sur chaque graine, garde-fous tenus (livraison, overhead, énergie),
+pas d'`ALERTE LATENCE`. Verdict : PASS-LE (`--validation --retained LE`).
 
 Archive : `archives/2026-12-02_14-29-42_sweep_horizon_v2.csv` (+ `.json`,
 code `e699957`, `dirty` = False), scénario de réglage, graines 1 à 4,

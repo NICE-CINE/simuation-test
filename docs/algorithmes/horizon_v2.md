@@ -81,6 +81,13 @@ Scenario de reglage (4 000 festivaliers dont 1 000 avec l'appli, graines
   spray, `_next_hop` qui departage a distance egale avec `node.position`
   (un RSSI sans bruit, oracle de la v1).
 
+## Validation
+
+Validée (adoption 0,5, graines 42 1 2 3, contre `horizon` v1) : part livrée
+en 2 min +10,16 points (23,11 % → 33,27 %), livraison +0,48 point, latence
+moyenne −53 s, overhead ×0,89, énergie algo ×0,87. Archive
+`archives/2026-12-02_23-50-32_comparaison_small.csv`, chiffres dans la spec.
+
 ## References
 
 Origine : sous-classe de `horizon` (voir ses references) ; la regle sur les
