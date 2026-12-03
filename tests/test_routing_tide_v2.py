@@ -14,11 +14,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import sweep_routing  # noqa: E402
 
 V1 = dict(
-    reinjection_schedule_s=(180.0, 360.0, 1200.0), max_syncs_per_minute=5, passive_dst_links_only=False,
+    reinjection_schedule_s=(180.0, 360.0, 1200.0), passive_dst_links_only=False,
     dial_link_cap=None,
 )
 V2_VALUES = dict(
-    reinjection_schedule_s=(60.0, 120.0, 600.0), max_syncs_per_minute=None, passive_dst_links_only=True,
+    reinjection_schedule_s=(60.0, 120.0, 600.0), passive_dst_links_only=True,
     dial_link_cap=3,
 )
 
@@ -45,8 +45,8 @@ def test_v2_with_every_idea_off_reproduces_v1():
 
 def test_registry_and_sweep_tool_build_tide_v2_with_the_run_seed():
     assert isinstance(build_routing("tide_v2", 3), TideV2Routing)
-    algo = sweep_routing.build_variant("tide_v2", "max_syncs_per_minute=5", seed=3)
-    assert isinstance(algo, TideV2Routing) and algo._max_syncs == 5
+    algo = sweep_routing.build_variant("tide_v2", "dial_link_cap=None", seed=3)
+    assert isinstance(algo, TideV2Routing) and algo._dial_link_cap is None
     assert algo._rng.random() == random.Random(3).random()
 
 
@@ -62,8 +62,8 @@ def test_v2_reinjects_from_60_s():
     assert msg.routing_state["reinjections"] == 1 and msg.routing_state["tokens"] == 4
 
 
-def test_v2_has_no_sync_budget_and_v1_keeps_its_own():
-    assert TideV2Routing()._max_syncs is None
+def test_v2_keeps_the_sync_budget_and_v1_its_own_schedule():
+    assert TideV2Routing()._max_syncs == 5
     assert TideRouting()._max_syncs == 5
     assert TideRouting()._reinjection_schedule[0][0] == 180.0
 

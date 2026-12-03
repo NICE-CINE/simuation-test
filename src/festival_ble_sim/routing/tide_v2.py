@@ -17,13 +17,10 @@ class TideV2Routing(TideRouting):
         passive_dst_links_only: bool = True,
         dial_link_cap: Optional[int] = 3,
         reinjection_schedule_s: Tuple[float, float, float] = (60.0, 120.0, 600.0),
-        max_syncs_per_minute: Optional[int] = None,
         seed: Optional[int] = 0,
         **kwargs: Any,
     ) -> None:
-        super().__init__(
-            reinjection_schedule_s=reinjection_schedule_s, max_syncs_per_minute=max_syncs_per_minute, seed=seed, **kwargs
-        )
+        super().__init__(reinjection_schedule_s=reinjection_schedule_s, seed=seed, **kwargs)
         self._passive_dst_links_only = passive_dst_links_only
         self._dial_link_cap = dial_link_cap
         self._engine_max_links: Optional[int] = None
