@@ -47,12 +47,15 @@ def git_state() -> Optional[Dict[str, Any]]:
     commit = _git("rev-parse", "HEAD")
     if commit is None:
         return None
-    status = _git("status", "--porcelain") or ""
+    # archives/ holds outputs, never code: its files, the stem just reserved
+    # by archive_stem included, would otherwise mark every run dirty.
+    paths = ("--", ":/", ":(top,exclude)archives")
+    status = _git("status", "--porcelain", *paths) or ""
     return {
         "commit": commit.strip(),
         "dirty": bool(status.strip()),
         "status": status.splitlines(),
-        "diff": _git("diff", "HEAD") or "",
+        "diff": _git("diff", "HEAD", *paths) or "",
     }
 
 

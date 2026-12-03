@@ -103,8 +103,8 @@ l'aide complete de chaque script (`compare_algorithms.py` et les deux
 balayages).
 
 Options disponibles :
-- `--routing` : `epidemic` (defaut), `spray_wait`, `prophet`,
-  `beacon_priority`, `dasfv`, `gossip_a`, `bubble_f`, `managed_flood`, `tide`, `tide_g`, `tide_g2`, `fresh_spray`, `geo_spray_focus`, `eco_sf`, `band_fanout`, `bitchat` ou `horizon` (un seul choix a la fois, pas de `|`).
+- `--routing` : `epidemic` (defaut), `spray_wait`, `spray_wait_v2`, `prophet`,
+  `beacon_priority`, `dasfv`, `dasfv_v2`, `gossip_a`, `gossip_a_v2`, `gossip_a_v2_eco`, `bubble_f`, `managed_flood`, `tide`, `tide_g`, `tide_g2`, `tide_v2`, `fresh_spray`, `geo_spray_focus`, `eco_sf`, `band_fanout`, `bitchat`, `horizon` ou `horizon_v2` (un seul choix a la fois, pas de `|`).
   `band_fanout` n'a pas d'option dediee : `main.py` le lance avec ses
   defauts (`fanout=3`, `max_hops=4`, bande 40-60 %, purge activee) et
   `--seed` pour le tirage des relais ; pour faire varier ses parametres,
@@ -131,7 +131,7 @@ Options disponibles :
 - `--duration`, `--num-festivaliers`, `--seed`
 - `--archive-dir DOSSIER` : dossier d'archive (defaut `archives`)
 - `--output CHEMIN` : copie optionnelle du rapport, en plus de l'archive
-- `--spray-initial-copies` : propre a `spray_wait` (defaut 8)
+- `--spray-initial-copies` : propre a `spray_wait` et `spray_wait_v2` (defaut 8)
 - `--replay-html` : ecrit un replay de la simulation dans
   `<archive-dir>/replay/`, sous `<date>_<algo>.html` + `<date>_<algo>.data.js`
   (voir "Visualisation / replay" plus bas)
@@ -216,8 +216,8 @@ pour `compare_algorithms.py`, qui sinon tourne sans bornes). Module :
         [--random-charge] [--no-outside-friends] [--no-lost-messages] [--schedule] [--churn] \
         [--no-gps-noise] [--max-links 4] [--set traffic.message_ttl_s=900 ...]
 
-Lance automatiquement la matrice {epidemic, spray_wait, prophet,
-beacon_priority, dasfv, gossip_a, bubble_f, managed_flood, tide, tide_g, tide_g2, fresh_spray, geo_spray_focus, eco_sf, band_fanout, bitchat, horizon} sans bornes (avec `--with-beacons` : x {avec `--beacon-count` (defaut 6)/sans bornes}) avec le meme seed pour chaque run
+Lance automatiquement la matrice {epidemic, spray_wait, spray_wait_v2, prophet,
+beacon_priority, dasfv, dasfv_v2, gossip_a, gossip_a_v2, gossip_a_v2_eco, bubble_f, managed_flood, tide, tide_g, tide_g2, tide_v2, fresh_spray, geo_spray_focus, eco_sf, band_fanout, bitchat, horizon, horizon_v2} sans bornes (avec `--with-beacons` : x {avec `--beacon-count` (defaut 6)/sans bornes}) avec le meme seed pour chaque run
 (comparabilite equitable) et affiche un tableau comparatif
 (taux de livraison, latence, sauts, overhead, energie, drops).
 
@@ -395,6 +395,7 @@ colonnes du CSV :
 |---|---|
 | Taux de livraison (`delivery_ratio`) | messages spontanes livres / messages spontanes crees (relances comprises, **reponses exclues** : leur nombre depend de ce que l'algo a deja livre), sur les seuls messages crees pendant `--duration` : le run continue ensuite `--cooldown` secondes (defaut : le TTL, 1800 s ; trafic compris) pour leur laisser le temps d'arriver. Avant `--duration`, `--warmup` secondes (defaut : 2700, la pause la plus longue) de mobilite seule (ni radio, ni trafic, ni energie) evitent de mesurer le depart synchronise de toute la foule ; les tables de rencontre des algos repartent vides a la fin de la chauffe. Toutes les colonnes de messages, transmissions et pertes ne comptent que ces messages ; l'energie, les noeuds a plat et les evictions couvrent tout le run |
 | Latence moyenne / p95 (`avg_latency_s`, `p95_latency_s`) | delai entre la creation et la **premiere** livraison, sur les messages spontanes livres seulement |
+| Livres en <= 2 / 10 min (`delivered_within_120s_ratio`, `delivered_within_600s_ratio`) | objectifs de latence NICE (parfait / acceptable) : part des messages spontanes **crees** livres dans ce delai |
 | Sauts moyens (`avg_hops`) | sauts de la copie livree en premier (messages spontanes) |
 | Reponses (`replies_created`, `replies_delivered`, `reply_delivery_ratio`) | messages crees par `--reply-probability` en reaction a une livraison, rapportes a part. Elles consomment quand meme du debit radio : la charge depend donc encore un peu de l'algo |
 | Surcharge (`overhead`) | (tentatives de transmission - messages livres) / messages livres, comme dans The ONE : transmissions en plus de la livraison elle-meme, 0 pour une livraison directe sans autre copie. Une retransmission sur un lien qui perd p compte pour 1/(1-p) tentative. Le backhaul n'y est pas |
@@ -658,6 +659,10 @@ un fichier par algorithme dans `docs/algorithmes/specs/`.
   d'overhead.
 - `spray_wait` (`routing/spray_and_wait.py`) — nombre limite de copies
   diffusees puis attente de contact direct avec la destination.
+- `spray_wait_v2` (`routing/spray_wait_v2.py`) — `spray_wait` plus des liens
+  utiles seulement : un porteur dont toutes les copies attendent ne se
+  connecte qu'a ses destinations ; chaque idee est un parametre du
+  constructeur.
 - `prophet` (`routing/prophet.py`) — routage probabiliste par
   predictabilite de rencontre entre noeuds, avec vieillissement dans le
   temps.
@@ -674,6 +679,15 @@ un fichier par algorithme dans `docs/algorithmes/specs/`.
   l'instance partagee, politique batterie (refus des pairs a batterie
   critique, evacuation acceleree du porteur a batterie faible), et purge
   des copies par l'ACK du moteur (voir "ACK et metadonnees").
+- `dasfv_v2` (`routing/dasfv_v2.py`) — sous-classe de `dasfv` qui ajoute les
+  regles retenues par l'ablation du 1er dec. 2026 : un porteur qui entend
+  lui-meme la destination garde sa copie au lieu de la relayer
+  (`hold_when_destination_seen`), et budget initial d'au moins 4 copies
+  (`k_min=4`). Chaque regle est un parametre du constructeur ; sa valeur v1
+  redonne `dasfv` (`docs/algorithmes/dasfv_v2.md`). Son enregistrement au
+  registre l'ajoute aussi a la liste par defaut de
+  `scripts/compare_algorithms.py` (`ALGORITHMS = ROUTING_NAMES`) : une
+  comparaison sans `--algorithms` compte un run de plus par graine.
 - `gossip_a` (`routing/gossip_a.py`) — GOSSIP-A, gossip probabiliste
   adaptatif a la densite avec anti-entropie, reduit lui aussi au
   sous-ensemble reseau (pas de crypto/etiquettes/PoW/SOS) : probabilite de
@@ -687,6 +701,17 @@ un fichier par algorithme dans `docs/algorithmes/specs/`.
   repliques d'abord » (hook `RoutingAlgorithm.choose_eviction`). Les
   interrupteurs `adaptive`, `suppression` et `replicated_first_eviction`
   servent aux ablations.
+- `gossip_a_v2` et `gossip_a_v2_eco` (`routing/gossip_a_v2.py`) — sous-classes
+  de GOSSIP-A qui changent le choix des liens (`select_links`) : places de
+  lien reservees aux destinataires des messages propres
+  (`reserved_dst_slots`) et, pour l'eco, voisins classes par anciennete du
+  dernier lien (`link_choice="least_recent"`). `gossip_a_v2` (orientee
+  latence : 1 place reservee) gagne 5,57 points en 2 min au scenario de
+  reglage ; `gossip_a_v2_eco` (orientee energie : 3 places + anciennete)
+  divise l'energie algo par 1,6 (x0,64). Chaque regle est un parametre du
+  constructeur ; a sa valeur v1 les deux redonnent `gossip_a` exactement
+  (`docs/algorithmes/gossip_a_v2.md`). Leur enregistrement ajoute deux runs
+  par graine a la comparaison par defaut.
 - `bubble_f` (`routing/bubble_f.py`) — BUBBLE-F, routage social inspire de
   BUBBLE Rap : communautes amorcees par le graphe d'amis (QR) partage de la
   simulation (`SimulationConfig.social` : groupes de 2 a 8, 20 % sans ami
@@ -772,6 +797,13 @@ un fichier par algorithme dans `docs/algorithmes/specs/`.
   ajouts sont desactives par defaut : `tide_g` est inchange. A lancer avec
   `--mobility poi --reply-probability 0.5 --followup-probability 0.5`.
   Spec dans `docs/algorithmes/specs/TIDE-G2.md`.
+- `tide_v2` (`routing/tide_v2.py`) — TIDE v2 : `tide` plus trois regles
+  retenues par l'ablation du critere latence ou energie : un porteur dont
+  toutes les copies sont passives (0 jeton) ne compose que vers ses
+  destinataires, un porteur qui tient deja 3 liens ne compose plus vers
+  des non-destinataires, et la source reinjecte des jetons des 60, 120 et
+  600 s. `tide`, `tide_g` et `tide_g2` sont inchanges. Details dans
+  `docs/algorithmes/tide_v2.md`.
 - `fresh_spray` (`routing/fresh_spray.py`) — Spray binaire (`initial_tokens`,
   defaut 16) + replique vers tout voisin ayant croise la destination depuis
   moins de `met_dst_window_s` (1200 s) + passage de la derniere copie au
@@ -792,6 +824,13 @@ un fichier par algorithme dans `docs/algorithmes/specs/`.
   copie a `hops >= ttl_hops - horizon_hops` ne se replique plus (reserve
   pour le tirage) ; `select_links` donne les liaisons aux prochains sauts
   d'abord. Spec dans `docs/algorithmes/specs/HORIZON.md`.
+- `horizon_v2` (`routing/horizon_v2.py`) — `horizon` + liens utiles
+  seulement (`useful_links_only`) : un porteur dont aucune copie ne peut
+  plus se repandre ne compose que vers les destinations de ses copies et
+  leurs prochains sauts de tirage. Les deux autres idees testees (periode
+  d'annonce adaptee a la densite, troncature equitable) ont ete rejetees
+  par l'ablation et ne sont pas dans le code. Spec dans
+  `docs/algorithmes/specs/HORIZON-V2.md`.
 - `geo_spray_focus` (`routing/geo_spray_focus.py`) — GSF, Spray-and-Focus
   autonome guide par la derniere position connue du destinataire : budget
   de 2 a 12 copies selon l'aire d'incertitude de l'indice, spray refuse a

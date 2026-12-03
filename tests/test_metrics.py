@@ -29,6 +29,7 @@ def test_build_report_computes_delivery_ratio_and_latency():
     assert report.delivery_ratio == pytest.approx(2 / 3)
     assert report.avg_latency_s == pytest.approx((10.0 + 20.0) / 2)
     assert report.p95_latency_s == pytest.approx(20.0)
+    assert report.delivered_within_120s_ratio == pytest.approx(2 / 3)
     assert report.avg_hops == pytest.approx((1 + 2) / 2)
     assert report.overhead == pytest.approx((3 - 2) / 2)
     assert report.total_transmissions == 3
@@ -114,3 +115,15 @@ def test_overhead_counts_resends_and_overhead_bytes_counts_every_byte():
     assert report.retransmitted_bytes == pytest.approx(10.0)
     assert (report.data_bytes, report.summary_bytes, report.control_bytes) == (20.0, 8.0, 50.0)
     assert report.overhead_bytes == pytest.approx(78.0)
+
+
+def test_nice_latency_shares_count_against_every_created_message():
+    collector = MetricsCollector()
+    messages = [_msg(i, creation_time=0.0, hops=1) for i in range(4)]
+    for m in messages:
+        collector.record_creation(m)
+    for m, at in zip(messages, (120.0, 121.0, 600.0)):
+        collector.record_delivery(m, delivered_at=at)
+    report = collector.build_report(node_energy_consumed_mah=[], dead_node_count=0)
+    assert report.delivered_within_120s_ratio == pytest.approx(1 / 4)
+    assert report.delivered_within_600s_ratio == pytest.approx(3 / 4)
