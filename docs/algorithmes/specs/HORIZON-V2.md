@@ -2,7 +2,7 @@
 
 `horizon` dont les porteurs en attente ne composent plus que vers les destinations de leurs copies et leurs prochains sauts de tirage.
 
-> **Statut** : implémenté dans `src/festival_ble_sim/routing/horizon_v2.py` (`--routing horizon_v2`), 8 tests dans `tests/test_routing_horizon_v2.py`. Algorithme conçu pour ce simulateur, sans document d'origine : spec rédigée à partir du code, après l'ablation de la mission « algos v2 » (design : `docs/superpowers/specs/2026-11-30-horizon-v2-design.md`, plan : `docs/superpowers/plans/2026-11-30-horizon-v2.md`). Fiche courte : `docs/algorithmes/horizon_v2.md`. La v1 (`docs/algorithmes/specs/HORIZON.md`) est inchangée.
+> **Statut** : implémenté dans `src/festival_ble_sim/routing/horizon_v2.py` (`--routing horizon_v2`), 8 fonctions de test (10 cas avec le paramétrage) dans `tests/test_routing_horizon_v2.py`. Algorithme conçu pour ce simulateur, sans document d'origine : spec rédigée à partir du code, après l'ablation de la mission « algos v2 » (design : `docs/superpowers/specs/2026-11-30-horizon-v2-design.md`, plan : `docs/superpowers/plans/2026-11-30-horizon-v2.md`). Fiche courte : `docs/algorithmes/horizon_v2.md`. La v1 (`docs/algorithmes/specs/HORIZON.md`) est inchangée.
 
 ---
 
@@ -73,6 +73,6 @@ Moyennes sur 4 graines, recalculées par script depuis les deux CSV :
 | Overhead | 329,07 | 291,81 | ×0,89 |
 | Énergie algo (mAh/tél.) | 42,32 | 36,69 | ×0,87 |
 
-Le gain sur la part ≤ 2 min (+10,3 / +10,3 / +9,6 / +10,3 points) et sur
+Le gain sur la part ≤ 2 min (+10,37 / +10,31 / +9,62 / +10,34 points, graines 1 / 2 / 3 / 42) et sur
 l'énergie tient sur chaque graine ; les garde-fous tiennent et aucune
 `ALERTE LATENCE`.

@@ -577,7 +577,7 @@ Ensemble H2+H3+H5 contre la v1, moyennes sur les graines 1 à 4
 |---|---|---|---|
 | `delivery_ratio` | 99,27 % | 99,41 % | +0,14 point |
 | ≤ 2 min | 53,25 % | 54,72 % | +1,47 point (graines +1,36 / 0,00 / +2,60 / +1,92) |
-| ≤ 10 min | 95,87 % | 97,00 % | +1,13 point |
+| ≤ 10 min | 95,87 % | 97,00 % | +1,12 point |
 | latence moyenne | 166,4 s | 149,6 s | −16,8 s |
 | latence p95 | 525,4 s | 444,5 s | x0,85 |
 | `overhead` | 99,19 | 77,75 | x0,78 |
@@ -607,7 +607,7 @@ graines, ± demi-largeur de l'IC 95 % de Student :
 | latence moyenne | 206,98 ± 13,66 s | 175,30 ± 15,84 s | −31,68 ± 4,03 s |
 | latence p95 | 642,89 s | 523,72 s | ×0,81 |
 | overhead | 152,81 ± 2,76 | 97,32 ± 5,07 | ×0,64 |
-| énergie algo (mAh/tel.) | 38,33 ± 0,39 | 17,60 ± 0,46 | ×0,459, baisse 4/4 |
+| énergie algo (mAh/tel.) | 38,33 ± 0,38 | 17,60 ± 0,46 | ×0,459, baisse 4/4 |
 
 Critère E tenu : énergie algo entre ×0,452 et ×0,466 selon la graine
 (< 0,90 sur chacune). Garde-fous respectés : livraison en hausse, pas

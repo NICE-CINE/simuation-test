@@ -636,7 +636,7 @@ v1 :
   (alerte quand B1 est absente).
 - **B1** échoue au test de retrait dans les deux ensembles : dans B4=3,
   +2,37 points en 2 min contre B4=3 seule mais −0,12 sur la graine 4 et
-  overhead x1,22 ; dans B4=1, +0,60 point (+0,11 +0,67 −0,06 +1,69),
+  overhead x1,22 ; dans B4=1, +0,60 point (+0,10 +0,67 −0,06 +1,69),
   overhead x1,15.
 - **Décision de l'utilisateur (2 déc.) : deux versions.** `gossip_a_v2`
   (B4=1, B1 coupée par défaut, retenue sur L) et `gossip_a_v2_eco` (B4=3 +

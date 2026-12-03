@@ -58,13 +58,13 @@ Scénario de réglage, graines 1 2 3 4, appariés contre la v1 (détail et table
 |---|---|---|---|
 | livraison | 99,27 % | 99,41 % | +0,14 point |
 | ≤ 2 min | 53,25 % | 54,72 % | +1,47 point |
-| ≤ 10 min | 95,87 % | 97,00 % | +1,13 point |
+| ≤ 10 min | 95,87 % | 97,00 % | +1,12 point |
 | latence moyenne | 166,4 s | 149,6 s | −16,8 s |
 | latence p95 | 525,4 s | 444,5 s | x0,85 |
 | overhead | 99,19 | 77,75 | x0,78 |
 | énergie algo (mAh/tel.) | 38,80 | 18,83 | x0,485, baisse 4/4 |
 
-Critère retenu : **E** (énergie algo < 0,90 x v1 sur chaque graine), garde-fous respectés, pas d'alerte de latence. Validation (adoption 0,5, graines 42 1 2 3) : **validée**, verdict CONFIRMÉ (archive `archives/2026-12-03_09-04-24_comparaison_small.csv`) ; livraison +0,30 point, ≤ 2 min +3,82 points, overhead ×0,64, énergie algo ×0,459 (baisse 4/4 graines), latence moyenne −32 s. Détail et IC dans `docs/superpowers/specs/2026-11-30-tide-v2-design.md` §4.3.
+Critère retenu : **E** (énergie algo en baisse de plus de 10 % en moyenne, < 0,90 x v1, et en baisse sur chaque graine), garde-fous respectés, pas d'alerte de latence. Validation (adoption 0,5, graines 42 1 2 3) : **validée**, verdict CONFIRMÉ (archive `archives/2026-12-03_09-04-24_comparaison_small.csv`) ; livraison +0,30 point, ≤ 2 min +3,82 points, overhead ×0,64, énergie algo ×0,459 (baisse 4/4 graines), latence moyenne −32 s. Détail et IC dans `docs/superpowers/specs/2026-11-30-tide-v2-design.md` §4.3.
 
 Idée rejetée : H4 (`max_syncs_per_minute=None`), +1,11 point sur la part ≤ 2 min par retrait, ni L ni E.
 

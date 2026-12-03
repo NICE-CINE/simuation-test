@@ -55,7 +55,7 @@ flowchart TD
   38,8 mAh/tel., baisse sur chaque graine) : l'essentiel vient des
   ouvertures de lien (98 % de l'energie algo), que H2 et H5 suppriment.
 - Meme livraison (99,41 % contre 99,27 %, +0,14 point), part livree en
-  2 min au plus de 54,7 % contre 53,3 % (+1,47 point), latence moyenne
+  2 min au plus de 54,7 % contre 53,2 % (+1,47 point), latence moyenne
   150 s contre 166 s, p95 445 s contre 525 s, overhead x0,78.
 - Rien de nouveau a facturer, aucun etat : les regles ne lisent que le
   buffer du porteur, le nombre de creneaux libres et l'identifiant des

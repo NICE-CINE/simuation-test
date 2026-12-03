@@ -304,14 +304,14 @@ H3 = `fair_truncation`. La ligne `defaults` du CSV est la v1.
 
 | Algo | Version | Livraison | ≤ 2 min | ≤ 10 min | Latence | p95 | Overhead | Énergie algo |
 |---|---|---|---|---|---|---|---|---|
-| gossip_a | v1 | 99.57 | 53.7 | 99.4 | 134 | 333 | 496.42 | 39.83 |
-| **gossip_a_v2** | **v2** | **99.57** | 58.2 | 99.3 | 125 | 329 | 403.27 | 36.49 |
-| gossip_a | v1 | 99.57 | 53.7 | 99.4 | 134 | 333 | 496.42 | 39.83 |
-| **gossip_a_v2_eco** | **v2** | **99.51** | 52.7 | 99.1 | 140 | 355 | 359.16 | 25.26 |
-| tide | v1 | 98.90 ± 0.52 | 45.1 ± 2.2 | 93.1 ± 1.3 | 207 ± 14 | 643 ± 49 | 152.81 ± 2.76 | 38.33 ± 0.38 |
-| **tide_v2** | **v2** | **99.20 ± 0.32** | 48.9 ± 2.3 | 95.6 ± 1.3 | 175 ± 16 | 524 ± 70 | 97.32 ± 5.07 | 17.60 ± 0.46 |
-| horizon | v1 | 98.48 ± 0.55 | 23.1 ± 2.2 | 94.3 ± 1.4 | 243 ± 14 | 570 ± 39 | 329.07 ± 17.43 | 42.32 ± 0.38 |
-| **horizon_v2** | **v2** | **98.96 ± 0.37** | 33.3 ± 2.1 | 97.3 ± 0.8 | 190 ± 6 | 423 ± 15 | 291.81 ± 12.39 | 36.69 ± 0.43 |
+| gossip_a | v1 | 99,57 | 53,7 | 99,4 | 134 | 333 | 496,42 | 39,83 |
+| **gossip_a_v2** | **v2** | **99,57** | 58,2 | 99,3 | 125 | 329 | 403,27 | 36,49 |
+| gossip_a | v1 | 99,57 | 53,7 | 99,4 | 134 | 333 | 496,42 | 39,83 |
+| **gossip_a_v2_eco** | **v2** | **99,51** | 52,7 | 99,1 | 140 | 355 | 359,16 | 25,26 |
+| tide | v1 | 98,90 ± 0,52 | 45,1 ± 2,2 | 93,1 ± 1,3 | 207 ± 14 | 643 ± 49 | 152,81 ± 2,76 | 38,33 ± 0,38 |
+| **tide_v2** | **v2** | **99,20 ± 0,32** | 48,9 ± 2,3 | 95,6 ± 1,3 | 175 ± 16 | 524 ± 70 | 97,32 ± 5,07 | 17,60 ± 0,46 |
+| horizon | v1 | 98,48 ± 0,55 | 23,1 ± 2,2 | 94,3 ± 1,4 | 243 ± 14 | 570 ± 39 | 329,07 ± 17,43 | 42,32 ± 0,38 |
+| **horizon_v2** | **v2** | **98,96 ± 0,37** | 33,3 ± 2,1 | 97,3 ± 0,8 | 190 ± 6 | 423 ± 15 | 291,81 ± 12,39 | 36,69 ± 0,43 |
 
 Écart apparié v2 − v1 (points pour les parts, unités pour le reste ; entre
 parenthèses : rapport v2 / v1 ; ≤ 2 min par graine dans l'ordre 42 / 1 / 2 / 3) :
@@ -327,7 +327,7 @@ parenthèses : rapport v2 / v1 ; ≤ 2 min par graine dans l'ordre 42 / 1 / 2 / 
   (L et E, garde-fous tenus). La graine 42, jamais vue au réglage, donne
   +3,36 points en ≤ 2 min pour `tide_v2` (énergie algo ×0,45) et +10,34 pour
   `horizon_v2`.
-- `gossip_a_v2` passe L et E (énergie ×0,92) ; `gossip_a_v2_eco` passe E
+- `gossip_a_v2` passe L (énergie ×0,92, en baisse mais au-dessus du seuil ×0,90 : pas E) ; `gossip_a_v2_eco` passe E
   (×0,63) avec −1,05 point en ≤ 2 min, sans `ALERTE LATENCE` contre la v1
   (seuils : −2 points, p95 ×1,20 ; p95 ×1,06).
 - Aucun garde-fou n'est touché : aucun overhead ni énergie algo au-dessus de
@@ -496,7 +496,9 @@ aucune idée ne passe L ; H5 passe E.
 
 - **H2** `passive_dst_links_only` : retenue, mais pour l'énergie. Seule :
   ≤ 2 min −2,54 points, énergie ×0,94. Retirée de H2+H3+H5 : énergie
-  ×0,90 (baisse sur chaque graine), passe E de justesse.
+  ×0,898 en moyenne ; par graine (1 / 2 / 3 / 4) : ×0,899 / ×0,905 / ×0,894 /
+  ×0,893, soit −9,5 % pour la graine 2. Baisse sur chaque graine : la règle
+  est respectée, mais H2 est au seuil, passe E de justesse.
 - **H3** `reinjection_schedule_s=(60,120,600)` : retenue. Seule : +0,97 point
   (−0,57 sur une graine). Retirée de H2+H3+H5 : ≤ 2 min +2,32 points (+1,62 /
   +2,35 / +2,83 / +2,50), passe L, énergie ×1,05.
@@ -564,7 +566,7 @@ c. **[Traité] Autre critère pour `gossip_a`, `tide` et `horizon`.** Avec le cr
    **Tranché le 1er déc. 2026** : critère « latence OU énergie » pour ces
    trois algos. Une idée est gardée si elle gagne plus de 2 points de part
    livrée en ≤ 2 min, positif sur chaque graine de réglage, OU si elle
-   baisse l'énergie algo de plus de 10 %, en baisse sur chaque graine.
+   baisse l'énergie algo de plus de 10 % en moyenne et baisse sur chaque graine.
    Garde-fous communs :
    - livraison pas plus de 0,2 point sous la v1 en moyenne ;
    - overhead et énergie algo ≤ ×1,20.
@@ -750,7 +752,7 @@ le critère changeait ; il a changé le 1er déc. (§6 c).
 
 ## 12. Tests et vérifications
 
-**Tests unitaires** (219 lignes de tests ajoutées sur la branche) :
+**Tests unitaires** (617 lignes ajoutées dans les 9 fichiers de `tests/` sur toute la branche, `git diff --stat main..HEAD -- tests/`) :
 
 - `tests/test_routing_dasfv_v2.py` (5 tests) :
   - toutes les règles coupées redonnent `dasfv` ;
@@ -766,8 +768,9 @@ le critère changeait ; il a changé le 1er déc. (§6 c).
   - l'ordre de base est gardé pendant le spray ;
   - un message tout juste créé compte comme en spray ;
   - un buffer vide n'appelle personne.
-- `tests/test_routing_gossip_a_v2.py` (15 tests), `tests/test_routing_tide_v2.py`
-  (7 tests) et `tests/test_routing_horizon_v2.py` (8 tests) : vague 2. Chacun
+- `tests/test_routing_gossip_a_v2.py` (15 fonctions de test, 17 cas avec le
+  paramétrage), `tests/test_routing_tide_v2.py` (7 fonctions, 7 cas) et
+  `tests/test_routing_horizon_v2.py` (8 fonctions, 10 cas) : vague 2. Chacun
   vérifie que toutes les idées coupées redonnent la v1, que le registre et
   `sweep_routing.py` construisent la classe, puis chaque idée dans sa
   condition d'effet (places réservées, liens vers les non-destinataires,

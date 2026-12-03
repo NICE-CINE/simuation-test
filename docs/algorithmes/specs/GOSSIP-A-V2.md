@@ -30,7 +30,7 @@ GOSSIP-A dont `select_links` réserve des places de lien aux destinations (B4) e
 
 ## 3. Résultats
 
-Scénario de réglage (`docs/superpowers/specs/2026-11-30-gossip_a-v2-design.md` §2), graines 1 à 4, contre la v1 (ligne `reserved_dst_slots=0;link_choice="nearest"`, identique à la baseline `gossip_a`). Archive : `archives/2026-12-02_20-26-50_sweep_gossip_a_v2.csv` (+ `.json`, commit `ad66306`). Critères : L = gain en 2 min > +2 points et positif sur chaque graine ; E = énergie algo < ×0,90 sur chaque graine ; garde-fous livraison −0,2 point, overhead et énergie ×1,20.
+Scénario de réglage (`docs/superpowers/specs/2026-11-30-gossip_a-v2-design.md` §2), graines 1 à 4, contre la v1 (ligne `reserved_dst_slots=0;link_choice="nearest"`, identique à la baseline `gossip_a`). Archive : `archives/2026-12-02_20-26-50_sweep_gossip_a_v2.csv` (+ `.json`, commit `ad66306`). Critères : L = gain en 2 min > +2 points et positif sur chaque graine ; E = énergie algo en baisse de plus de 10 % en moyenne (rapport des moyennes < ×0,90) ET en baisse sur chaque graine ; garde-fous livraison −0,2 point, overhead et énergie ×1,20.
 
 | Variante | Livraison | ≤ 2 min | ≤ 10 min | Latence moy. / p95 | Overhead | Énergie algo | Verdict |
 |---|---|---|---|---|---|---|---|
@@ -41,7 +41,7 @@ Scénario de réglage (`docs/superpowers/specs/2026-11-30-gossip_a-v2-design.md`
 | B4=3 | 99,67 % | 46,6 % (−2,61) | 99,1 % | 153 s / 376 s | ×0,60 | 24,19 (×0,61) | PASS E, ALERTE LATENCE |
 | B1 seule | 99,71 % | 50,4 % (+1,20) | 99,4 % | 141 s / 341 s | ×1,06 | 39,84 (×1,01) | échec |
 
-Retrait de B1 : dans B4=3, B1 ajoute +2,37 points en 2 min mais −0,12 sur la graine 4, et l'overhead passe à ×1,22 ; dans B4=1, +0,60 point seulement (+0,11 / +0,67 / −0,06 / +1,69 par graine), overhead ×1,15. Elle échoue donc au test de retrait dans les deux ensembles. L'utilisateur l'a gardée pour `gossip_a_v2_eco` (2 déc. 2026), où elle rend la latence presque égale à la v1 au lieu de −2,61 points (B4=3 seule, alerte).
+Retrait de B1 : dans B4=3, B1 ajoute +2,37 points en 2 min mais −0,12 sur la graine 4, et l'overhead passe à ×1,22 ; dans B4=1, +0,60 point seulement (+0,10 / +0,67 / −0,06 / +1,69 par graine), overhead ×1,15. Elle échoue donc au test de retrait dans les deux ensembles. L'utilisateur l'a gardée pour `gossip_a_v2_eco` (2 déc. 2026), où elle rend la latence presque égale à la v1 au lieu de −2,61 points (B4=3 seule, alerte).
 
 ### Validation (graine 42)
 

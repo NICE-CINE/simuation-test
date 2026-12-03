@@ -69,7 +69,7 @@ Scenario de reglage (4 000 festivaliers dont 1 000 avec l'appli, graines
   sont une borne haute. Les regles anti-oracle de `CLAUDE.md` autorisent
   cette lecture des voisins.
 - Energie de connexion estimee, pas mesuree (`docs/energie/consommation.md`) :
-  elle fait 28 des 31 mAh restants et porte tout le gain d'energie.
+  elle fait 27,45 des 31,24 mAh restants et porte tout le gain d'energie.
 - Un porteur en attente ne compose plus vers un voisin qui a vu le
   destinataire (replique `met_dst`) ni vers un voisin plus frais : ces
   transferts n'ont plus lieu que sur les liens ouverts par les autres. Le
