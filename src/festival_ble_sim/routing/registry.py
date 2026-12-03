@@ -12,6 +12,7 @@ from .epidemic import EpidemicRouting
 from .fresh_spray import FreshSprayRouting
 from .geo_spray_focus import GeoSprayFocusRouting
 from .gossip_a import GossipARouting
+from .gossip_a_v2 import GossipAV2EcoRouting, GossipAV2Routing
 from .horizon import HorizonRouting
 from .horizon_v2 import HorizonV2Routing
 from .managed_flood import ManagedFloodRouting
@@ -33,6 +34,8 @@ _FACTORIES: Dict[str, Callable[[int, int], RoutingAlgorithm]] = {
     "dasfv": lambda seed, copies: DasfVRouting(),
     "dasfv_v2": lambda seed, copies: DasfVV2Routing(),
     "gossip_a": lambda seed, copies: GossipARouting(seed=seed),
+    "gossip_a_v2": lambda seed, copies: GossipAV2Routing(seed=seed),
+    "gossip_a_v2_eco": lambda seed, copies: GossipAV2EcoRouting(seed=seed),
     "bubble_f": lambda seed, copies: BubbleFRouting(),
     "managed_flood": lambda seed, copies: ManagedFloodRouting(),
     "tide": lambda seed, copies: TideRouting(seed=seed),

@@ -10,8 +10,7 @@
 > graines 1 et 2 (annexe), sans nouveau run. Le nouveau critère rend
 > testable **B4** (places de lien réservées aux destinations, essayée à
 > deux valeurs), avec **B1** (pairs les moins récemment reliés) en
-> complément. Les autres idées sont écartées (§5.0). Aucune ligne de code
-> n'est encore écrite. Plan : `docs/superpowers/plans/2026-11-30-gossip_a-v2.md`.
+> complément. Les autres idées sont écartées (§5.0). Code écrit, ablation faite et validée à la graine 42 (§7.2). Plan : `docs/superpowers/plans/2026-11-30-gossip_a-v2.md`.
 
 ## Objectif
 
@@ -614,10 +613,46 @@ fiche.
   transmet aucune copie (B1) ; le run à l'adoption 0,5 est limité par le CPU,
   vraisemblablement par la synchronisation des jetons de purge (C).
 
-### 7.2 Critère latence ou énergie (à remplir, plan Task 7)
+### 7.2 Critère latence ou énergie (ablation et validation faites le 2 déc.)
 
-Verdicts de l'ablation (archive, ligne de chaque variante, idées retenues
-et retirées) et de la validation à la graine 42, au réglage.
+Ablation : `archives/2026-12-02_20-26-50_sweep_gossip_a_v2.csv` (+ `.json`,
+commit `ad66306`, `dirty: False`), 6 variantes x graines 1 à 4, 24 runs,
+22 h 11 de CPU (20 h 26 à 22 h 24 le 2 déc.), pic mémoire du scope 4,4 Go
+à 12 workers, aucun OOM. La ligne v1 est identique à la baseline `gossip_a`.
+Chiffres recalculés depuis le CSV, moyennes sur 4 graines, écarts contre la
+v1 :
+
+| Variante | Livraison | ≤ 2 min | ≤ 10 min | Latence / p95 | Overhead | Énergie algo | Verdict |
+|---|---|---|---|---|---|---|---|
+| v1 | 99,58 % | 49,2 % | 99,3 % | 143 / 347 s | x1,00 | 39,45 | — |
+| B4=1 | 99,68 % | 54,8 % (+5,57 ; +5,16 +3,86 +7,22 +6,05) | 99,4 % | 130 / 325 s | x0,84 | 36,20 (x0,92) | PASS L |
+| B4=1 + B1 | 99,72 % | 55,4 % (+6,17) | 99,6 % | 127 / 316 s | x0,97 | 36,96 (x0,94) | PASS L |
+| B4=3 + B1 | 99,58 % | 49,0 % (−0,24) | 99,1 % | 147 / 362 s | x0,73 | 25,14 (x0,64) | PASS E, sans alerte |
+| B4=3 | 99,67 % | 46,6 % (−2,61) | 99,1 % | 153 / 376 s | x0,60 | 24,19 (x0,61) | PASS E, ALERTE LATENCE |
+| B1 | 99,71 % | 50,4 % (+1,20) | 99,4 % | 141 / 341 s | x1,06 | 39,84 (x1,01) | échec |
+
+- **B4** est l'idée qui compte : la valeur 1 gagne en latence (L) et un peu
+  d'énergie ; la valeur 3 divise l'énergie par 1,6 au prix de la latence
+  (alerte quand B1 est absente).
+- **B1** échoue au test de retrait dans les deux ensembles : dans B4=3,
+  +2,37 points en 2 min contre B4=3 seule mais −0,12 sur la graine 4 et
+  overhead x1,22 ; dans B4=1, +0,60 point (+0,11 +0,67 −0,06 +1,69),
+  overhead x1,15.
+- **Décision de l'utilisateur (2 déc.) : deux versions.** `gossip_a_v2`
+  (B4=1, B1 coupée par défaut, retenue sur L) et `gossip_a_v2_eco` (B4=3 +
+  B1, retenue sur E, B1 gardée malgré l'échec de justesse au test de
+  retrait : sans elle, l'énergie passerait sans la latence). Registre :
+  `gossip_a_v2_eco` juste après `gossip_a_v2`.
+- **Validation à la graine 42 (scénario de réglage, adoption 0,25)** : faite.
+Archive : `archives/2026-12-02_22-56-29_comparaison_small.csv` (+ `.json`, commit `4e88ec4`, `dirty: False`). Scénario de **réglage** (adoption 0,25), **graine 42 seule**, n = 1. Chiffres recalculés depuis le CSV ; écarts contre la v1 entre parenthèses.
+
+| Variante | Livraison | ≤ 2 min | ≤ 10 min | Latence / p95 | Overhead | Énergie algo (mAh) | Verdict |
+|---|---|---|---|---|---|---|---|
+| v1 (`gossip_a`) | 99,57 % | 53,7 % | 99,4 % | 134 s / 333 s | ×1,00 | 39,83 | — |
+| `gossip_a_v2` | 99,57 % (±0) | 58,2 % (+4,44) | 99,3 % (−0,12) | 125 s / 329 s | ×0,81 | 36,49 (×0,92) | PASS L |
+| `gossip_a_v2_eco` | 99,51 % (−0,06) | 52,7 % (−1,05) | 99,1 % (−0,37) | 140 s / 355 s (p95 ×1,06) | ×0,72 | 25,26 (×0,63) | PASS E |
+
+Le sens est confirmé pour les deux versions (L pour `gossip_a_v2`, E pour `gossip_a_v2_eco`), garde-fous tenus, sans alerte de latence. Limite : une seule graine, sans marge graine par graine ; le scénario de validation de la mission (adoption 0,5, graines 42 1 2 3) n'est pas fait (plus de 10 h par run pour `gossip_a`).
 
 ## Hors périmètre
 
