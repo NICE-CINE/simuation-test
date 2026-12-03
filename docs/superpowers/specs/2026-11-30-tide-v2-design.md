@@ -1,6 +1,6 @@
 # TIDE v2 (`tide_v2`) — design
 
-> **Statut** : **révisée le 2 déc. 2026 : critère latence ou énergie.**
+> **Statut** : **réalisée le 3 déc. 2026 (ablation faite, validation à venir) ; révisée le 2 déc. 2026 : critère latence ou énergie.** Idées retenues : H2, H3, H5 (§4.2).
 > Écrite le 30 nov. 2026 sur `feat/algos-v2`, avec la baseline v1 et un run
 > de diagnostic. Elle s'était arrêtée à la porte du plan (Task 0) : le
 > critère d'alors (« +1 point de livraison ») était arithmétiquement hors
@@ -486,14 +486,107 @@ s'était arrêté à sa Task 0, sans code.
 
 ### 4.2 Ablation (critère latence ou énergie)
 
-À remplir par la Task 5 du plan : tableau du script de verdict, idées
-retenues et rejetées, critère passé (L, E ou les deux), écarts rapportés
-(≤ 10 min, latence moyenne, p95, livraison) de chaque idée, même rejetée.
+Sweep d'ablation `archives/2026-12-02_18-24-59_sweep_tide_v2.csv` (12
+variantes x graines 1 2 3 4, 48 runs, code `5d14c7c`, `dirty` False, pic 2,9
+Go, aucun OOM), puis confirmation `archives/2026-12-02_22-24-02_sweep_tide_v2.csv`
+(3 variantes manquantes x 4 graines, 12 runs, pic 2,6 Go). La ligne v1 du
+sweep redonne la baseline de réglage graine par graine. Sortie complète de
+`scripts/verdict_tide_v2.py ablation <les deux CSV> --baseline
+archives/2026-11-30_12-08-26_comparaison_small.csv` (la colonne « ovh/v1 »
+et « E algo/v1 » sont des rapports de moyennes contre la ligne v1,
+`passive_dst_links_only=False;...;dial_link_cap=None`) :
+
+```
+Controle de determinisme (ligne v1 du sweep contre la baseline tide) :
+  identique sur les graines [1, 2, 3, 4]
+
+variante | livraison | <=2 min | <=10 min | latence s | p95 s | ovh/v1 | E algo/v1 | connexions/E | min/run
+reinjection_schedule_s=(180.0, 360.0, 1200.0);max_syncs_per_minute=5;dial_link_cap=None | 99.32 +- 0.24 | 50.7 | 95.4 | 176 | 548 | 0.93 | 0.942 | 98.8 % | 31
+defaults | 99.42 +- 0.26 | 55.8 | 97.1 | 148 | 448 | 0.81 | 0.484 | 98.1 % | 31
+passive_dst_links_only=False;reinjection_schedule_s=(180.0, 360.0, 1200.0);max_syncs_per_minute=5;dial_link_cap=None | 99.27 +- 0.03 | 53.2 | 95.9 | 166 | 525 | 1.00 | 1.000 | 98.8 % | 30
+passive_dst_links_only=False;reinjection_schedule_s=(180.0, 360.0, 1200.0);max_syncs_per_minute=5 | 99.13 +- 0.27 | 53.2 | 96.0 | 165 | 515 | 0.73 | 0.528 | 98.5 % | 29
+passive_dst_links_only=False;reinjection_schedule_s=(180.0, 360.0, 1200.0);dial_link_cap=None | 99.33 +- 0.26 | 54.6 | 96.1 | 162 | 518 | 1.03 | 1.000 | 98.8 % | 29
+passive_dst_links_only=False;max_syncs_per_minute=5;dial_link_cap=None | 99.27 +- 0.18 | 54.2 | 96.4 | 155 | 473 | 1.10 | 1.003 | 98.7 % | 31
+passive_dst_links_only=False;reinjection_schedule_s=(180.0, 360.0, 1200.0);max_syncs_per_minute=10;dial_link_cap=None | 99.27 +- 0.14 | 55.0 | 95.7 | 162 | 530 | 1.03 | 1.001 | 98.8 % | 29
+passive_dst_links_only=False | 99.46 +- 0.23 | 55.9 | 97.0 | 148 | 439 | 0.86 | 0.540 | 98.3 % | 29
+reinjection_schedule_s=(180.0, 360.0, 1200.0) | 99.25 +- 0.20 | 52.9 | 95.7 | 169 | 525 | 0.71 | 0.465 | 98.3 % | 29
+max_syncs_per_minute=5 | 99.41 +- 0.40 | 54.7 | 97.0 | 150 | 445 | 0.78 | 0.485 | 98.2 % | 29
+dial_link_cap=None | 99.48 +- 0.19 | 55.5 | 96.8 | 149 | 461 | 1.08 | 0.963 | 98.7 % | 29
+max_syncs_per_minute=10 | 99.49 +- 0.32 | 56.9 | 97.3 | 142 | 434 | 0.81 | 0.486 | 98.2 % | 29
+reinjection_schedule_s=(180.0, 360.0, 1200.0);max_syncs_per_minute=5 | 99.37 +- 0.15 | 52.4 | 96.1 | 167 | 505 | 0.68 | 0.463 | 98.4 % | 30
+passive_dst_links_only=False;max_syncs_per_minute=5 | 99.40 +- 0.28 | 54.7 | 97.1 | 150 | 433 | 0.83 | 0.541 | 98.3 % | 31
+max_syncs_per_minute=5;dial_link_cap=None | 99.38 +- 0.30 | 52.6 | 96.4 | 158 | 482 | 1.05 | 0.963 | 98.7 % | 32
+
+Chaque idee seule contre v1 (diagnostic, pas de decision) :
+H2 seule                     <=2min  -2.54 pts [-2.50 -2.52 -2.60 -2.56]  E x0.942 (baisse 4/4)  -> aucun critere  | garde-fous : livraison +0.05 pt, ovh x0.93, E x0.94 ok
+H3 seule                     <=2min  +0.97 pts [-0.57 +1.84 +2.02 +0.58]  E x1.003 (baisse 0/4)  -> aucun critere  | garde-fous : livraison +0.00 pt, ovh x1.10, E x1.00 ok
+H4 seule                     <=2min  +1.31 pts [+1.20 +0.84 +2.20 +0.99]  E x1.000 (baisse 2/4)  -> aucun critere  | garde-fous : livraison +0.06 pt, ovh x1.03, E x1.00 ok
+H5 seule                     <=2min  -0.00 pts [-0.57 -1.57 +2.08 +0.06]  E x0.528 (baisse 4/4)  -> E  | garde-fous : livraison -0.14 pt, ovh x0.73, E x0.53 ok
+H4@10 seule                  <=2min  +1.70 pts [+0.36 +2.40 +3.12 +0.93]  E x1.001 (baisse 2/4)  -> aucun critere  | garde-fous : livraison -0.00 pt, ovh x1.03, E x1.00 ok
+
+Niveau de H4 : max_syncs_per_minute=None
+
+Ensemble H2+H3+H4+H5 : chaque idee par retrait
+  H2 dans H2+H3+H4+H5          <=2min  -0.07 pts [+2.09 -0.78 -0.06 -1.51]  E x0.895 (baisse 4/4)  -> E
+  H3 dans H2+H3+H4+H5          <=2min  +2.93 pts [+5.21 +3.75 +2.83 -0.06]  E x1.040 (baisse 0/4)  -> aucun critere
+  H4 dans H2+H3+H4+H5          <=2min  +1.11 pts [+2.82 +1.45 +0.87 -0.70]  E x0.997 (baisse 3/4)  -> aucun critere
+  H5 dans H2+H3+H4+H5          <=2min  +0.30 pts [+2.82 +0.56 +0.29 -2.44]  E x0.503 (baisse 4/4)  -> E
+  -> H4 rejetee (critere par retrait), on recommence sans elle
+
+Ensemble H2+H3+H5 : chaque idee par retrait
+  H2 dans H2+H3+H5             <=2min  +0.02 pts [+0.63 -1.23 -0.35 +1.05]  E x0.898 (baisse 4/4)  -> E
+  H3 dans H2+H3+H5             <=2min  +2.32 pts [+1.62 +2.35 +2.83 +2.50]  E x1.048 (baisse 0/4)  -> L
+  H5 dans H2+H3+H5             <=2min  +2.14 pts [+2.50 +1.06 +2.83 +2.15]  E x0.504 (baisse 4/4)  -> LE
+  H2+H3+H5 contre v1           <=2min  +1.47 pts [+1.36 +0.00 +2.60 +1.92]  E x0.485 (baisse 4/4)  -> E  | garde-fous : livraison +0.14 pt, ovh x0.78, E x0.49 ok
+
+IDEES RETENUES : H2+H3+H5 (critere E)
+Rejetees : ['H4']
+Variante de l'ensemble retenu : "max_syncs_per_minute=5"
+```
+
+**Décision (règle fixe du plan) : H2, H3 et H5 retenues, H4 rejetée ;
+critère E ; pas d'`ALERTE LATENCE`.**
+
+- H4 (`max_syncs_per_minute=None`) : par retrait dans H2+H3+H4+H5, +1,11
+  point sur la part ≤ 2 min, énergie x0,997 : ni L ni E, rejetée. Seule,
+  elle donne +1,31 point (et +1,70 à `10`) sans passer +2 points ni la
+  condition « chaque graine ». Elle est retirée de `tide_v2` : le paramètre
+  de `TideRouting` garde sa valeur v1 (5) et `tide_v2` ne le change plus.
+- H2 : retenue par retrait (énergie x0,898, baisse 4/4). Seule, x0,942 et
+  −2,54 points sur la part ≤ 2 min : elle n'a pas de bénéfice L, elle
+  achète de l'énergie.
+- H5 : retenue par retrait (énergie x0,504, baisse 4/4) ; seule, x0,528
+  (baisse 4/4), livraison −0,14 point (garde-fou ≥ −0,2 respecté). C'est
+  la source principale du gain d'énergie.
+- H3 : retenue par retrait sur L (+2,32 points, positif sur chaque graine)
+  au prix de l'énergie (x1,048). Seule, +0,97 point : elle ne passe qu'avec
+  les deux autres.
+
+Ensemble H2+H3+H5 contre la v1, moyennes sur les graines 1 à 4
+(variante `max_syncs_per_minute=5` du sweep, ligne v1 : troisième ligne) :
+
+| Métrique | v1 | H2+H3+H5 | Écart |
+|---|---|---|---|
+| `delivery_ratio` | 99,27 % | 99,41 % | +0,14 point |
+| ≤ 2 min | 53,25 % | 54,72 % | +1,47 point (graines +1,36 / 0,00 / +2,60 / +1,92) |
+| ≤ 10 min | 95,87 % | 97,00 % | +1,13 point |
+| latence moyenne | 166,4 s | 149,6 s | −16,8 s |
+| latence p95 | 525,4 s | 444,5 s | x0,85 |
+| `overhead` | 99,19 | 77,75 | x0,78 |
+| `avg_algo_energy_consumed_mah` | 38,80 | 18,83 | x0,485 (baisse sur 4 graines sur 4) |
+
+Critère E passé (rapport < 0,90, baisse sur chaque graine) ; garde-fous
+respectés ; la part ≤ 2 min monte au lieu de baisser, donc pas d'alerte de
+latence. Variante de l'ensemble retenu : `max_syncs_per_minute=5` (= les
+défauts de `tide_v2` après retrait de H4). Tous ces chiffres sont lus dans
+les deux CSV ci-dessus par le script.
 
 ### 4.3 Validation
 
-À remplir par la Task 7 : `tide_v2` contre la baseline v1 de validation,
-graine 42 à part ; « confirmé », « confirmé en signe » ou « non confirmé ».
+À venir : `tide_v2` contre la baseline v1 de validation
+(`archives/2026-11-30_17-59-16_comparaison_small.csv`), graines 42 1 2 3,
+graine 42 à part ; « confirmé », « confirmé en signe » ou « non confirmé »
+(`scripts/verdict_tide_v2.py validation ... --retained E`).
 
 ## 5. Limites (à reporter dans les faiblesses de la fiche)
 

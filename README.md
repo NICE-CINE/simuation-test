@@ -104,7 +104,7 @@ balayages).
 
 Options disponibles :
 - `--routing` : `epidemic` (defaut), `spray_wait`, `spray_wait_v2`, `prophet`,
-  `beacon_priority`, `dasfv`, `dasfv_v2`, `gossip_a`, `bubble_f`, `managed_flood`, `tide`, `tide_g`, `tide_g2`, `fresh_spray`, `geo_spray_focus`, `eco_sf`, `band_fanout`, `bitchat` ou `horizon` (un seul choix a la fois, pas de `|`).
+  `beacon_priority`, `dasfv`, `dasfv_v2`, `gossip_a`, `bubble_f`, `managed_flood`, `tide`, `tide_g`, `tide_g2`, `tide_v2`, `fresh_spray`, `geo_spray_focus`, `eco_sf`, `band_fanout`, `bitchat` ou `horizon` (un seul choix a la fois, pas de `|`).
   `band_fanout` n'a pas d'option dediee : `main.py` le lance avec ses
   defauts (`fanout=3`, `max_hops=4`, bande 40-60 %, purge activee) et
   `--seed` pour le tirage des relais ; pour faire varier ses parametres,
@@ -217,7 +217,7 @@ pour `compare_algorithms.py`, qui sinon tourne sans bornes). Module :
         [--no-gps-noise] [--max-links 4] [--set traffic.message_ttl_s=900 ...]
 
 Lance automatiquement la matrice {epidemic, spray_wait, spray_wait_v2, prophet,
-beacon_priority, dasfv, dasfv_v2, gossip_a, bubble_f, managed_flood, tide, tide_g, tide_g2, fresh_spray, geo_spray_focus, eco_sf, band_fanout, bitchat, horizon} sans bornes (avec `--with-beacons` : x {avec `--beacon-count` (defaut 6)/sans bornes}) avec le meme seed pour chaque run
+beacon_priority, dasfv, dasfv_v2, gossip_a, bubble_f, managed_flood, tide, tide_g, tide_g2, tide_v2, fresh_spray, geo_spray_focus, eco_sf, band_fanout, bitchat, horizon} sans bornes (avec `--with-beacons` : x {avec `--beacon-count` (defaut 6)/sans bornes}) avec le meme seed pour chaque run
 (comparabilite equitable) et affiche un tableau comparatif
 (taux de livraison, latence, sauts, overhead, energie, drops).
 
@@ -786,6 +786,13 @@ un fichier par algorithme dans `docs/algorithmes/specs/`.
   ajouts sont desactives par defaut : `tide_g` est inchange. A lancer avec
   `--mobility poi --reply-probability 0.5 --followup-probability 0.5`.
   Spec dans `docs/algorithmes/specs/TIDE-G2.md`.
+- `tide_v2` (`routing/tide_v2.py`) — TIDE v2 : `tide` plus trois regles
+  retenues par l'ablation du critere latence ou energie : un porteur dont
+  toutes les copies sont passives (0 jeton) ne compose que vers ses
+  destinataires, un porteur qui tient deja 3 liens ne compose plus vers
+  des non-destinataires, et la source reinjecte des jetons des 60, 120 et
+  600 s. `tide`, `tide_g` et `tide_g2` sont inchanges. Details dans
+  `docs/algorithmes/tide_v2.md`.
 - `fresh_spray` (`routing/fresh_spray.py`) — Spray binaire (`initial_tokens`,
   defaut 16) + replique vers tout voisin ayant croise la destination depuis
   moins de `met_dst_window_s` (1200 s) + passage de la derniere copie au
