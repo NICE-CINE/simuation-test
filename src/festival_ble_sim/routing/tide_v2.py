@@ -35,8 +35,11 @@ class TideV2Routing(TideRouting):
         self._tick_now = now
 
     def _passive(self, holder: "BaseNode", message: Message, now: float) -> bool:
-        # A 0-token copy (island copy, source's shadow) can only reach its
-        # destination, unless the source's next reinjection is due.
+        # A 0-token copy (island copy, source's shadow) is passive: it spreads
+        # only through the island rule, which needs a contact already seen with
+        # its destination in range, unknown before dialing (2-hop view, an
+        # oracle inherited from v1). Not dialing blindly drops some island
+        # links; the rule still wins. Unless the source's reinjection is due.
         state = message.routing_state
         if state.get(_TOKENS, 1) != 0:
             return False
@@ -46,6 +49,7 @@ class TideV2Routing(TideRouting):
                 return now - message.creation_time < self._reinjection_schedule[step][0]
         return True
 
+    # Reads _tick_now, set by on_tick: needs on_tick, which run_simulation always fires (ble_config is passed).
     def select_links(self, sender: "BaseNode", neighbors: List["BaseNode"], max_links: int) -> List["BaseNode"]:
         messages = list(sender.buffer.values())
         dst_ids = {m.dst_id for m in messages}

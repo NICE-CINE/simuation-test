@@ -20,7 +20,7 @@ TIDE dont les porteurs passifs et les porteurs à 3 liens ne composent plus que 
 
 ### 2.1 Porteurs passifs (`passive_dst_links_only`, défaut `True`, v1 `False`)
 
-Une copie est passive si elle a 0 jeton (copie d'îlot, fantôme de la source), sauf si c'est la copie de la source et que sa prochaine réinjection est due (âge supérieur au prochain palier de `reinjection_schedule_s`). Si toutes les copies du porteur sont passives, `select_links` ne garde que les candidats destinataires de ses messages. Les liens que d'autres ouvrent vers lui restent utilisables. L'heure du tick vient de `on_tick` (`_tick_now`), `select_links` n'ayant pas de `now`.
+Une copie est passive si elle a 0 jeton (copie d'îlot, fantôme de la source), sauf si c'est la copie de la source et que sa prochaine réinjection est due (âge supérieur au prochain palier de `reinjection_schedule_s`). Si toutes les copies du porteur sont passives, `select_links` ne garde que les candidats destinataires de ses messages. Les liens que d'autres ouvrent vers lui restent utilisables. Les liens écartés ne sont pas tous inutiles : `TideRouting.decide` applique la règle d'îlot avant le compte de jetons, donc une copie à 0 jeton peut encore passer à un contact qui voit la destination ; mais savoir avant la connexion qu'un voisin la voit est la vue à 2 sauts (oracle hérité de la v1) et filtrer dessus l'étendrait. La règle abandonne donc aussi des liens composés à l'aveugle qui auraient servi à l'îlot (il ne se fait plus que sur les liens que d'autres ouvrent), et elle gagne quand même (§4). L'heure du tick vient de `on_tick` (`_tick_now`), `select_links` n'ayant pas de `now`.
 
 - Facturation : rien de nouveau, moins de `connection_setup_mah`.
 - Oracle : aucun, le porteur lit son buffer et l'identité annoncée de ses voisins.
@@ -74,4 +74,5 @@ Idée rejetée : H4 (`max_syncs_per_minute=None`), +1,11 point sur la part ≤ 2
 
 - Découverte parfaite des voisins (limite n° 2 de `docs/revue/2026-11-12-realisme.md`) : les gains sont des bornes hautes.
 - Énergie de connexion estimée (`docs/energie/consommation.md`) : le gain d'énergie en hérite.
+- `reinjection_schedule_s` doit avoir 3 entrées : `TideRouting` tronque silencieusement toute autre longueur (v1 inchangée).
 - Les idées n'agissent que sur le choix des liens et le calendrier de réinjection : la décision par message est celle de TIDE.

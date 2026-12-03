@@ -10,7 +10,14 @@ l'ablation du critere latence ou energie (`docs/superpowers/specs/2026-11-30-tid
 - **porteurs passifs** (`passive_dst_links_only`, `True`) : un porteur dont
   toutes les copies ont 0 jeton (copie d'ilot, fantome de la source hors
   reinjection due) ne compose plus que vers les voisins qui sont la
-  destination d'un de ses messages ;
+  destination d'un de ses messages. Les liens ecartes ne sont pas tous
+  inutiles : une copie a 0 jeton peut encore passer a un contact qui voit
+  la destination (regle d'ilot de `tide`, appliquee avant le compte de
+  jetons), mais savoir avant la connexion qu'un voisin la voit est la vue a
+  2 sauts (oracle herite de la v1) : filtrer dessus l'etendrait. La regle
+  abandonne donc aussi des liens composes a l'aveugle qui auraient servi a
+  l'ilot (il ne se fait plus que sur les liens que d'autres ouvrent), et
+  gagne quand meme (voir Forces) ;
 - **plafond de liens composes** (`dial_link_cap`, `3`) : un porteur qui tient
   deja 3 liens (`max_concurrent_links` moins les creneaux libres que le
   moteur lui passe) ne compose plus vers des non-destinataires ; les

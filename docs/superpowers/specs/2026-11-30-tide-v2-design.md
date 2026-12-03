@@ -313,6 +313,14 @@ décide.
     son destinataire en premier. La redondance (20,9 porteurs par message
     livré) laisse de la marge sous le garde-fou de −0,2 point, sans la
     garantir.
+- **Limite (mesurée, §4.2)** : les liens écartés ne sont pas tous
+  inutiles. `TideRouting.decide` applique la règle d'îlot avant le compte
+  de jetons : une copie à 0 jeton peut encore passer à un contact qui voit
+  la destination. Mais savoir avant la connexion qu'un voisin la voit est la
+  vue à 2 sauts (oracle hérité de la v1) ; filtrer dessus l'étendrait. La
+  règle abandonne donc aussi des liens composés à l'aveugle qui auraient
+  servi à l'îlot (il ne se fait plus que sur les liens que d'autres
+  ouvrent), et gagne quand même (§4.2).
 - **Coût facturé** : rien de nouveau sur l'air ; moins de
   `connection_setup_mah`. **RAM** : aucune.
 - **Oracle** : aucun. Le porteur ne lit que son propre tampon et l'identité
