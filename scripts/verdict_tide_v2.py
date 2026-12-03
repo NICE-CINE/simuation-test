@@ -1,14 +1,21 @@
 import argparse
 import ast
 import csv
+import json
+import os
 import statistics
 import sys
 from collections import defaultdict
 
 # Critere du 1er dec. 2026 (latence OU energie), plan docs/superpowers/plans/2026-11-30-tide-v2.md.
-#   python tide_v2_verdict2.py ablation <sweep_tide_v2.csv> [<confirmation.csv> ...] \
+#   python scripts/verdict_tide_v2.py ablation <sweep_tide_v2.csv> [<confirmation.csv> ...] \
 #       --baseline archives/2026-11-30_12-08-26_comparaison_small.csv
-#   python tide_v2_verdict2.py validation <v2.csv> archives/2026-11-30_17-59-16_comparaison_small.csv --retained L|E|LE
+#   python scripts/verdict_tide_v2.py validation <v2.csv> archives/2026-11-30_17-59-16_comparaison_small.csv --retained L|E|LE
+
+# ATTENTION : la ligne `defaults` des sweeps correspond ici a H2+H3+H4+H5, ce qui n'est vrai que pour les
+# archives 2026-12-02_18-24-59 et 2026-12-02_22-24-02 (commit 5d14c7c, avant le retrait de H4 de tide_v2).
+# Un nouveau sweep doit passer H4 en variante explicite ; le mode ablation s'arrete si le .json donne un autre commit.
+ABLATION_COMMIT = "5d14c7c"
 
 # idee -> (parametre, valeur v1, valeur v2)
 IDEAS = {
@@ -145,6 +152,11 @@ def read_rows(path):
 def ablation(sweep_paths, baseline_path):
     by_key = defaultdict(dict)
     labels = {}
+    for p in sweep_paths:
+        with open(os.path.splitext(p)[0] + ".json") as f:
+            commit = json.load(f)["git"]["commit"]
+        if not commit.startswith(ABLATION_COMMIT):
+            sys.exit(f"ARRET : {p} date du commit {commit[:7]}, la ligne defaults n'y vaut H2+H3+H4+H5 qu'a {ABLATION_COMMIT}")
     all_rows = [r for p in sweep_paths for r in read_rows(p)]
     if any(int(r["seed"]) == 42 for r in all_rows):
         sys.exit("ARRET : la graine 42 apparait dans le sweep, elle ne sert jamais au reglage")
@@ -165,6 +177,9 @@ def ablation(sweep_paths, baseline_path):
     print("Controle de determinisme (ligne v1 du sweep contre la baseline tide) :")
     base = {int(r["seed"]): r for r in read_rows(baseline_path) if r["algorithm"] == "tide"}
     same = True
+    missing = [s for s in seeds if s not in base]
+    if missing:
+        sys.exit(f"ARRET : la baseline n'a pas de ligne tide pour les graines {missing}")
     for s in seeds:
         for k in (DR, OVH, E, LE2, "messages_created"):
             if float(by_key[v1][s][k]) != float(base[s][k]):
