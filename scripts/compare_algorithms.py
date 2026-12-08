@@ -142,6 +142,18 @@ def _init_worker(progress: Optional[MutableMapping[str, float]]) -> None:
     _worker_progress = progress
 
 
+class RunsFailed(Exception):
+    # Raised once every run is over, so the rows of the runs that did finish are kept.
+    def __init__(self, rows: List[dict], failures: List[str]) -> None:
+        super().__init__(f"{len(failures)} run(s) en echec : {', '.join(failures)}")
+        self.rows = rows
+        self.failures = failures
+
+
+def report_failure(label: str, error: Exception, done_count: int, total: int) -> None:
+    sys.stderr.write(f"\r\033[K✗ [{done_count}/{total}] {label} en echec : {type(error).__name__}: {error}\n")
+
+
 def make_executor(
     workers: int, initializer: Callable[[Optional[MutableMapping[str, float]]], None],
     progress: Optional[MutableMapping[str, float]],
@@ -228,6 +240,7 @@ def run_matrix(
     counts = (0, beacon_count) if with_beacons else (0,)
     tasks = [(algo_name, count, seed) for seed in seeds for algo_name in names for count in counts]
     results: Dict[int, dict] = {}
+    failures: List[str] = []
     matrix_start = time.monotonic()
     manager = multiprocessing.Manager() if show_progress else None
     progress = manager.dict() if manager is not None else None
@@ -246,23 +259,30 @@ def run_matrix(
             finished, pending = wait(pending, timeout=STATUS_REFRESH_S, return_when=FIRST_COMPLETED)
             for future in finished:
                 index = futures[future]
-                row, run_elapsed = future.result()
+                label = run_label(*tasks[index])
+                try:
+                    row, run_elapsed = future.result()
+                except Exception as error:
+                    failures.append(label)
+                    report_failure(label, error, len(results) + len(failures), len(tasks))
+                    if progress is not None:
+                        progress.pop(label, None)
+                    continue
                 row = {"seed": tasks[index][2], **row}
                 results[index] = row
                 if csv_path:
                     append_csv_row(row, csv_path, write_header=len(results) == 1)
                 if progress is not None:
-                    label = run_label(*tasks[index])
                     progress.pop(label, None)
                     sys.stderr.write(
-                        f"\r\033[K✓ [{len(results)}/{len(tasks)}] {label} terminé en {format_duration(run_elapsed)} "
+                        f"\r\033[K✓ [{len(results) + len(failures)}/{len(tasks)}] {label} terminé en {format_duration(run_elapsed)} "
                         f"(delivery_ratio={row['delivery_ratio']:.3f}) — total écoulé "
                         f"{format_duration(time.monotonic() - matrix_start)}\n"
                     )
             if progress is not None:
                 running = sorted(progress.keys())
                 sys.stderr.write(
-                    render_status(running, progress, len(results), len(tasks), time.monotonic() - matrix_start)
+                    render_status(running, progress, len(results) + len(failures), len(tasks), time.monotonic() - matrix_start)
                 )
                 sys.stderr.flush()
     except KeyboardInterrupt:
@@ -274,7 +294,10 @@ def run_matrix(
             manager.shutdown()
     if progress is not None:
         sys.stderr.write("\r\033[K")
-    return [results[index] for index in range(len(tasks))]
+    rows = [results[index] for index in sorted(results)]
+    if failures:
+        raise RunsFailed(rows, failures)
+    return rows
 
 
 def summarize(rows: List[dict]) -> List[dict]:
@@ -420,31 +443,40 @@ def main(argv: Optional[List[str]] = None) -> None:
         except ValueError as error:
             parser.error(str(error))
         comparisons.append((size_args, config))
+    failures: List[str] = []
     for size_args, config in comparisons:
-        run_comparison(size_args, config, run_kwargs)
+        failures += run_comparison(size_args, config, run_kwargs)
+    if failures:
+        sys.exit(f"\nRuns en echec : {', '.join(failures)}")
 
 
-def run_comparison(args: argparse.Namespace, config: SimulationConfig, run_kwargs: Dict[str, Any]) -> None:
+def run_comparison(args: argparse.Namespace, config: SimulationConfig, run_kwargs: Dict[str, Any]) -> List[str]:
     if args.size is not None:
         print(f"\n=== --size {args.size} ({args.num_festivaliers} festivaliers) ===")
     stem = archive_stem(args.archive_dir, f"comparaison_{args.size}" if args.size else "comparaison")
     archive_csv = str(stem.with_suffix(".csv"))
     write_params(stem.with_suffix(".json"), vars(args), config)
-    rows = run_matrix(
-        seeds=args.seeds,
-        duration_s=args.duration,
-        num_festivaliers=args.num_festivaliers,
-        beacon_count=args.beacon_count,
-        with_beacons=args.with_beacons,
-        workers=args.workers,
-        show_progress=True,
-        csv_path=archive_csv,
-        mobility=args.mobility,
-        reply_probability=args.reply_probability,
-        size=args.size,
-        algorithms=args.algorithms,
-        **run_kwargs,
-    )
+    failures: List[str] = []
+    try:
+        rows = run_matrix(
+            seeds=args.seeds,
+            duration_s=args.duration,
+            num_festivaliers=args.num_festivaliers,
+            beacon_count=args.beacon_count,
+            with_beacons=args.with_beacons,
+            workers=args.workers,
+            show_progress=True,
+            csv_path=archive_csv,
+            mobility=args.mobility,
+            reply_probability=args.reply_probability,
+            size=args.size,
+            algorithms=args.algorithms,
+            **run_kwargs,
+        )
+    except RunsFailed as error:
+        rows, failures = error.rows, error.failures
+    if not rows:
+        return failures
     write_csv(rows, archive_csv)
     if args.csv:
         write_csv(rows, args.csv)
@@ -461,6 +493,7 @@ def run_comparison(args: argparse.Namespace, config: SimulationConfig, run_kwarg
     print(f"\nArchive ecrite dans {archive_csv} / .json")
     if args.csv:
         print(f"\nExporte vers {args.csv}")
+    return failures
 
 
 if __name__ == "__main__":

@@ -8,7 +8,7 @@ from concurrent.futures import FIRST_COMPLETED, Future, wait
 from typing import Any, Callable, Dict, List, MutableMapping, Optional, Tuple
 from compare_algorithms import (
     REPORT_FIELDS, STATUS_REFRESH_S, add_run_arguments, append_csv_row, build_config, format_duration, make_executor,
-    render_status, run_config_kwargs,
+    render_status, report_failure, run_config_kwargs, RunsFailed,
 )
 from festival_ble_sim.archive import DEFAULT_ARCHIVE_DIR, archive_stem, write_params
 from festival_ble_sim.presets import MOBILITY_MODELS, mobility_factory
@@ -151,6 +151,7 @@ def run_sweep(
 ) -> List[Dict[str, Any]]:
     tasks: List[Tuple[str, int]] = [(variant, seed) for variant in dict.fromkeys(variants) for seed in seeds]
     results: Dict[int, Dict[str, Any]] = {}
+    failures: List[str] = []
     sweep_start = time.monotonic()
     manager = multiprocessing.Manager() if show_progress else None
     progress = manager.dict() if manager is not None else None
@@ -168,20 +169,30 @@ def run_sweep(
             finished, pending = wait(pending, timeout=STATUS_REFRESH_S, return_when=FIRST_COMPLETED)
             for future in finished:
                 index = futures[future]
-                row = future.result()
+                label = run_label(*tasks[index])
+                try:
+                    row = future.result()
+                except Exception as error:
+                    failures.append(label)
+                    report_failure(label, error, len(results) + len(failures), len(tasks))
+                    if progress is not None:
+                        progress.pop(label, None)
+                    continue
                 results[index] = row
                 if csv_path:
                     append_csv_row(row, csv_path, write_header=len(results) == 1, headers=HEADERS)
                 if progress is not None:
-                    label = run_label(*tasks[index])
                     progress.pop(label, None)
                     sys.stderr.write(
-                        f"\r\033[K✓ [{len(results)}/{len(tasks)}] {label} terminé en {format_duration(row['wall_s'])} "
+                        f"\r\033[K✓ [{len(results) + len(failures)}/{len(tasks)}] {label} terminé en {format_duration(row['wall_s'])} "
                         f"(delivery_ratio={row['delivery_ratio']:.3f}, latence={row['avg_latency_s']:.0f} s)\n"
                     )
             if progress is not None:
                 sys.stderr.write(
-                    render_status(sorted(progress.keys()), progress, len(results), len(tasks), time.monotonic() - sweep_start)
+                    render_status(
+                        sorted(progress.keys()), progress, len(results) + len(failures), len(tasks),
+                        time.monotonic() - sweep_start,
+                    )
                 )
                 sys.stderr.flush()
     except KeyboardInterrupt:
@@ -193,7 +204,10 @@ def run_sweep(
             manager.shutdown()
     if progress is not None:
         sys.stderr.write("\r\033[K")
-    return [results[index] for index in range(len(tasks))]
+    rows = [results[index] for index in sorted(results)]
+    if failures:
+        raise RunsFailed(rows, failures)
+    return rows
 
 
 def summarize(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
@@ -262,13 +276,20 @@ def main(argv: Optional[List[str]] = None) -> None:
     archive_csv = str(stem.with_suffix(".csv"))
     # The variants aren't part of SimulationConfig: they live in the CLI args.
     write_params(stem.with_suffix(".json"), vars(args), config)
-    rows = run_sweep(
-        args.variant, args.seeds, args.duration, args.num_festivaliers, args.beacon_count,
-        mobility=args.mobility, reply_probability=args.reply_probability,
-        workers=args.workers, show_progress=True, csv_path=archive_csv, config_kwargs=run_kwargs,
-    )
-    print_summary(summarize(rows))
-    print(f"\nArchive ecrite dans {archive_csv} / .json")
+    failures: List[str] = []
+    try:
+        rows = run_sweep(
+            args.variant, args.seeds, args.duration, args.num_festivaliers, args.beacon_count,
+            mobility=args.mobility, reply_probability=args.reply_probability,
+            workers=args.workers, show_progress=True, csv_path=archive_csv, config_kwargs=run_kwargs,
+        )
+    except RunsFailed as error:
+        rows, failures = error.rows, error.failures
+    if rows:
+        print_summary(summarize(rows))
+        print(f"\nArchive ecrite dans {archive_csv} / .json")
+    if failures:
+        sys.exit(f"\nRuns en echec : {', '.join(failures)}")
 
 
 if __name__ == "__main__":

@@ -208,3 +208,16 @@ def test_make_executor_replaces_each_worker_after_its_run():
     finally:
         executor.shutdown()
     assert pids[0] != pids[1]
+
+
+def test_run_matrix_keeps_the_other_runs_when_one_fails(tmp_path):
+    csv_path = tmp_path / "partial.csv"
+    with pytest.raises(compare_algorithms.RunsFailed) as failed:
+        compare_algorithms.run_matrix(
+            seeds=(1,), duration_s=60.0, num_festivaliers=10, beacon_count=2, cooldown_s=0.0, workers=2,
+            algorithms=["spray_wait", "not_an_algorithm", "tide"], csv_path=str(csv_path),
+        )
+    assert failed.value.failures == ["not_an_algorithm (sans bornes) s=1"]
+    assert [row["algorithm"] for row in failed.value.rows] == ["spray_wait", "tide"]
+    with open(csv_path, newline="", encoding="utf-8") as f:
+        assert len(list(csv.DictReader(f))) == 2
