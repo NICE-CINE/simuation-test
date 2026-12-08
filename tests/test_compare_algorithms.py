@@ -196,3 +196,15 @@ def test_main_refuses_to_override_the_beacon_count_and_writes_no_archive(tmp_pat
 def test_build_config_applies_overrides():
     config = compare_algorithms.build_config(2, 1, 60.0, 10, overrides=("traffic.message_ttl_s=300",))
     assert config.traffic.message_ttl_s == 300.0 and config.cooldown_s == 300.0
+
+
+@pytest.mark.skipif(sys.version_info < (3, 11), reason="max_tasks_per_child arrives in Python 3.11")
+def test_make_executor_replaces_each_worker_after_its_run():
+    import os
+
+    executor = compare_algorithms.make_executor(1, compare_algorithms._init_worker, None)
+    try:
+        pids = [executor.submit(os.getpid).result() for _ in range(2)]
+    finally:
+        executor.shutdown()
+    assert pids[0] != pids[1]

@@ -142,6 +142,17 @@ def _init_worker(progress: Optional[MutableMapping[str, float]]) -> None:
     _worker_progress = progress
 
 
+def make_executor(
+    workers: int, initializer: Callable[[Optional[MutableMapping[str, float]]], None],
+    progress: Optional[MutableMapping[str, float]],
+) -> ProcessPoolExecutor:
+    # A worker that ran a medium-size run keeps its memory until the pool shuts down
+    # (CPython doesn't hand it back), so from 3.11 each one is replaced after its run.
+    # This switches the pool to the "spawn" start method: tasks and initargs must pickle.
+    recycle: Dict[str, Any] = {"max_tasks_per_child": 1} if sys.version_info >= (3, 11) else {}
+    return ProcessPoolExecutor(max_workers=workers, initializer=initializer, initargs=(progress,), **recycle)
+
+
 def _run_one(
     algo_name: str,
     beacon_count: int,
@@ -220,7 +231,7 @@ def run_matrix(
     matrix_start = time.monotonic()
     manager = multiprocessing.Manager() if show_progress else None
     progress = manager.dict() if manager is not None else None
-    executor = ProcessPoolExecutor(max_workers=workers, initializer=_init_worker, initargs=(progress,))
+    executor = make_executor(workers, _init_worker, progress)
     try:
         futures: Dict[Future, int] = {
             executor.submit(

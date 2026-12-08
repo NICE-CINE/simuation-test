@@ -4,11 +4,11 @@ import multiprocessing
 import statistics
 import sys
 import time
-from concurrent.futures import FIRST_COMPLETED, Future, ProcessPoolExecutor, wait
+from concurrent.futures import FIRST_COMPLETED, Future, wait
 from typing import Any, Callable, Dict, List, MutableMapping, Optional, Tuple
 from compare_algorithms import (
-    REPORT_FIELDS, STATUS_REFRESH_S, add_run_arguments, append_csv_row, build_config, format_duration, render_status,
-    run_config_kwargs,
+    REPORT_FIELDS, STATUS_REFRESH_S, add_run_arguments, append_csv_row, build_config, format_duration, make_executor,
+    render_status, run_config_kwargs,
 )
 from festival_ble_sim.archive import DEFAULT_ARCHIVE_DIR, archive_stem, write_params
 from festival_ble_sim.presets import MOBILITY_MODELS, mobility_factory
@@ -154,7 +154,7 @@ def run_sweep(
     sweep_start = time.monotonic()
     manager = multiprocessing.Manager() if show_progress else None
     progress = manager.dict() if manager is not None else None
-    executor = ProcessPoolExecutor(max_workers=workers, initializer=_init_worker, initargs=(progress,))
+    executor = make_executor(workers, _init_worker, progress)
     try:
         futures: Dict[Future, int] = {
             executor.submit(
