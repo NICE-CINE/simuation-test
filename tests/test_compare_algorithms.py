@@ -221,3 +221,37 @@ def test_run_matrix_keeps_the_other_runs_when_one_fails(tmp_path):
     assert [row["algorithm"] for row in failed.value.rows] == ["spray_wait", "tide"]
     with open(csv_path, newline="", encoding="utf-8") as f:
         assert len(list(csv.DictReader(f))) == 2
+
+
+def test_init_pool_caps_the_worker_memory_before_its_initializer(monkeypatch):
+    import resource
+
+    calls = []
+    monkeypatch.setattr(resource, "setrlimit", lambda which, limits: calls.append((which, limits)))
+    compare_algorithms._init_pool(lambda progress: calls.append(("init", progress)), None, 1.5)
+    assert calls == [(resource.RLIMIT_AS, (3 * 2**29, 3 * 2**29)), ("init", None)]
+
+
+@pytest.mark.parametrize("platform, value, ok", [("linux", "6", True), ("linux", "0", False), ("darwin", "6", False)])
+def test_worker_memory_gb_is_linux_only_and_positive(monkeypatch, platform, value, ok):
+    import argparse
+
+    monkeypatch.setattr(compare_algorithms.sys, "platform", platform)
+    parser = argparse.ArgumentParser()
+    compare_algorithms.add_run_arguments(parser)
+    args = parser.parse_args(["--worker-memory-gb", value])
+    errors = []
+    compare_algorithms.run_config_kwargs(args, errors.append)
+    assert (errors == []) == ok
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="RLIMIT_AS is only enforced on Linux")
+def test_make_executor_applies_the_memory_cap_in_the_worker():
+    import resource
+
+    executor = compare_algorithms.make_executor(1, compare_algorithms._init_worker, None, 6.0)
+    try:
+        limits = executor.submit(resource.getrlimit, resource.RLIMIT_AS).result()
+    finally:
+        executor.shutdown()
+    assert limits == (6 * 2**30, 6 * 2**30)

@@ -148,6 +148,7 @@ def run_sweep(
     config_kwargs: Optional[Dict[str, Any]] = None,
     build: Optional[Callable[[str, int], RoutingAlgorithm]] = None,
     size: Optional[str] = None,
+    worker_memory_gb: Optional[float] = None,
 ) -> List[Dict[str, Any]]:
     tasks: List[Tuple[str, int]] = [(variant, seed) for variant in dict.fromkeys(variants) for seed in seeds]
     results: Dict[int, Dict[str, Any]] = {}
@@ -155,7 +156,7 @@ def run_sweep(
     sweep_start = time.monotonic()
     manager = multiprocessing.Manager() if show_progress else None
     progress = manager.dict() if manager is not None else None
-    executor = make_executor(workers, _init_worker, progress)
+    executor = make_executor(workers, _init_worker, progress, worker_memory_gb)
     try:
         futures: Dict[Future, int] = {
             executor.submit(
@@ -282,6 +283,7 @@ def main(argv: Optional[List[str]] = None) -> None:
             args.variant, args.seeds, args.duration, args.num_festivaliers, args.beacon_count,
             mobility=args.mobility, reply_probability=args.reply_probability,
             workers=args.workers, show_progress=True, csv_path=archive_csv, config_kwargs=run_kwargs,
+            worker_memory_gb=args.worker_memory_gb,
         )
     except RunsFailed as error:
         rows, failures = error.rows, error.failures

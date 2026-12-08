@@ -83,6 +83,7 @@ def main(argv: Optional[List[str]] = None) -> None:
             args.variant, args.seeds, args.duration, args.num_festivaliers, args.beacon_count,
             mobility=args.mobility, reply_probability=args.reply_probability, workers=args.workers, show_progress=True,
             csv_path=archive_csv, config_kwargs=run_kwargs, build=partial(build_variant, args.algorithm), size=args.size,
+            worker_memory_gb=args.worker_memory_gb,
         )
     except RunsFailed as error:
         rows, failures = error.rows, error.failures

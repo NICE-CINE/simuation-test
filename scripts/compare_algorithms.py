@@ -154,15 +154,32 @@ def report_failure(label: str, error: Exception, done_count: int, total: int) ->
     sys.stderr.write(f"\r\033[K✗ [{done_count}/{total}] {label} en echec : {type(error).__name__}: {error}\n")
 
 
+def _init_pool(
+    initializer: Callable[[Optional[MutableMapping[str, float]]], None],
+    progress: Optional[MutableMapping[str, float]],
+    memory_gb: Optional[float],
+) -> None:
+    if memory_gb is not None:
+        # A run past the cap raises MemoryError in its own worker instead of
+        # pushing the whole launch into the kernel/systemd OOM kill.
+        import resource  # Unix only; run_config_kwargs refuses the option off Linux
+
+        limit = int(memory_gb * 2**30)
+        resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
+    initializer(progress)
+
+
 def make_executor(
     workers: int, initializer: Callable[[Optional[MutableMapping[str, float]]], None],
-    progress: Optional[MutableMapping[str, float]],
+    progress: Optional[MutableMapping[str, float]], memory_gb: Optional[float] = None,
 ) -> ProcessPoolExecutor:
     # A worker that ran a medium-size run keeps its memory until the pool shuts down
     # (CPython doesn't hand it back), so from 3.11 each one is replaced after its run.
     # This switches the pool to the "spawn" start method: tasks and initargs must pickle.
     recycle: Dict[str, Any] = {"max_tasks_per_child": 1} if sys.version_info >= (3, 11) else {}
-    return ProcessPoolExecutor(max_workers=workers, initializer=initializer, initargs=(progress,), **recycle)
+    return ProcessPoolExecutor(
+        max_workers=workers, initializer=_init_pool, initargs=(initializer, progress, memory_gb), **recycle,
+    )
 
 
 def _run_one(
@@ -234,6 +251,7 @@ def run_matrix(
     no_lost_messages: bool = False,
     schedule: bool = False,
     overrides: Sequence[str] = (),
+    worker_memory_gb: Optional[float] = None,
 ) -> List[dict]:
     names = list(ALGORITHMS) if algorithms is None else algorithms
     # Every algorithm runs on the same seeds, so runs are paired by seed.
@@ -244,7 +262,7 @@ def run_matrix(
     matrix_start = time.monotonic()
     manager = multiprocessing.Manager() if show_progress else None
     progress = manager.dict() if manager is not None else None
-    executor = make_executor(workers, _init_worker, progress)
+    executor = make_executor(workers, _init_worker, progress, worker_memory_gb)
     try:
         futures: Dict[Future, int] = {
             executor.submit(
@@ -359,6 +377,11 @@ def add_run_arguments(parser: argparse.ArgumentParser) -> None:
         "et churn.session_duration_range_s=LO,HI)",
     )
     add_override_arguments(parser)
+    parser.add_argument(
+        "--worker-memory-gb", type=float, default=None,
+        help="Memoire max de chaque simulation en Go (2^30 octets), Linux seulement : un run qui la depasse echoue "
+        "seul (MemoryError) au lieu de faire tuer tout le lancement. Defaut : pas de limite ; ~6 en medium",
+    )
 
 
 def run_config_kwargs(args: argparse.Namespace, error: Callable[[str], None]) -> Dict[str, Any]:
@@ -366,6 +389,8 @@ def run_config_kwargs(args: argparse.Namespace, error: Callable[[str], None]) ->
     overrides = (["churn.enabled=True"] if args.churn else []) + collect_overrides(args)
     if "beacons.count" in override_paths(overrides):
         error("--set beacons.count : le nombre de bornes se regle avec --beacon-count")
+    if args.worker_memory_gb is not None and (args.worker_memory_gb <= 0 or sys.platform != "linux"):
+        error("--worker-memory-gb doit etre > 0, et n'est appliquee que sous Linux")
     return dict(
         followup_probability=args.followup_probability,
         gps_fix_failure=args.gps_fix_failure,
@@ -471,6 +496,7 @@ def run_comparison(args: argparse.Namespace, config: SimulationConfig, run_kwarg
             reply_probability=args.reply_probability,
             size=args.size,
             algorithms=args.algorithms,
+            worker_memory_gb=args.worker_memory_gb,
             **run_kwargs,
         )
     except RunsFailed as error:
