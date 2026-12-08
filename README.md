@@ -206,7 +206,8 @@ pour `compare_algorithms.py`, qui sinon tourne sans bornes). Module :
 `--followup-probability`, `--gps-fix-failure`, `--random-charge`,
 `--no-outside-friends`, `--no-lost-messages`, `--schedule`, `--churn`
 (fenetres par `--set churn.arrival_window_s=LO,HI` et
-`churn.session_duration_range_s=LO,HI`), les six raccourcis et `--set`.
+`churn.session_duration_range_s=LO,HI`), `--worker-memory-gb` (Linux
+seulement, voir "Comparer les algorithmes"), les six raccourcis et `--set`.
 
 ## Comparer les algorithmes
 
