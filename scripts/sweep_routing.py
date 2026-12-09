@@ -2,9 +2,10 @@ from __future__ import annotations
 import argparse
 import ast
 import inspect
+import sys
 from functools import partial
 from typing import Any, Dict, List, Optional
-from compare_algorithms import add_run_arguments, build_config, run_config_kwargs
+from compare_algorithms import RunsFailed, add_run_arguments, build_config, run_config_kwargs
 from sweep_band_fanout import print_summary, run_sweep, summarize
 from festival_ble_sim.archive import DEFAULT_ARCHIVE_DIR, archive_stem, write_params
 from festival_ble_sim.presets import MOBILITY_MODELS, SITE_PRESETS, resolve_cli_args
@@ -76,13 +77,21 @@ def main(argv: Optional[List[str]] = None) -> None:
     archive_csv = str(stem.with_suffix(".csv"))
     # The algorithm and its variants aren't part of SimulationConfig: they live in the CLI args.
     write_params(stem.with_suffix(".json"), vars(args), config)
-    rows = run_sweep(
-        args.variant, args.seeds, args.duration, args.num_festivaliers, args.beacon_count,
-        mobility=args.mobility, reply_probability=args.reply_probability, workers=args.workers, show_progress=True,
-        csv_path=archive_csv, config_kwargs=run_kwargs, build=partial(build_variant, args.algorithm), size=args.size,
-    )
-    print_summary(summarize(rows))
-    print(f"\nArchive ecrite dans {archive_csv} / .json")
+    failures: List[str] = []
+    try:
+        rows = run_sweep(
+            args.variant, args.seeds, args.duration, args.num_festivaliers, args.beacon_count,
+            mobility=args.mobility, reply_probability=args.reply_probability, workers=args.workers, show_progress=True,
+            csv_path=archive_csv, config_kwargs=run_kwargs, build=partial(build_variant, args.algorithm), size=args.size,
+            worker_memory_gb=args.worker_memory_gb,
+        )
+    except RunsFailed as error:
+        rows, failures = error.rows, error.failures
+    if rows:
+        print_summary(summarize(rows))
+        print(f"\nArchive ecrite dans {archive_csv} / .json")
+    if failures:
+        sys.exit(f"\nRuns en echec : {', '.join(failures)}")
 
 
 if __name__ == "__main__":
