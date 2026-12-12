@@ -142,6 +142,46 @@ def _init_worker(progress: Optional[MutableMapping[str, float]]) -> None:
     _worker_progress = progress
 
 
+class RunsFailed(Exception):
+    # Raised once every run is over, so the rows of the runs that did finish are kept.
+    def __init__(self, rows: List[dict], failures: List[str]) -> None:
+        super().__init__(f"{len(failures)} run(s) en echec : {', '.join(failures)}")
+        self.rows = rows
+        self.failures = failures
+
+
+def report_failure(label: str, error: Exception, done_count: int, total: int) -> None:
+    sys.stderr.write(f"\r\033[K✗ [{done_count}/{total}] {label} en echec : {type(error).__name__}: {error}\n")
+
+
+def _init_pool(
+    initializer: Callable[[Optional[MutableMapping[str, float]]], None],
+    progress: Optional[MutableMapping[str, float]],
+    memory_gb: Optional[float],
+) -> None:
+    if memory_gb is not None:
+        # A run past the cap raises MemoryError in its own worker instead of
+        # pushing the whole launch into the kernel/systemd OOM kill.
+        import resource  # Unix only; run_config_kwargs refuses the option off Linux
+
+        limit = int(memory_gb * 2**30)
+        resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
+    initializer(progress)
+
+
+def make_executor(
+    workers: int, initializer: Callable[[Optional[MutableMapping[str, float]]], None],
+    progress: Optional[MutableMapping[str, float]], memory_gb: Optional[float] = None,
+) -> ProcessPoolExecutor:
+    # A worker that ran a medium-size run keeps its memory until the pool shuts down
+    # (CPython doesn't hand it back), so from 3.11 each one is replaced after its run.
+    # This switches the pool to the "spawn" start method: tasks and initargs must pickle.
+    recycle: Dict[str, Any] = {"max_tasks_per_child": 1} if sys.version_info >= (3, 11) else {}
+    return ProcessPoolExecutor(
+        max_workers=workers, initializer=_init_pool, initargs=(initializer, progress, memory_gb), **recycle,
+    )
+
+
 def _run_one(
     algo_name: str,
     beacon_count: int,
@@ -211,16 +251,18 @@ def run_matrix(
     no_lost_messages: bool = False,
     schedule: bool = False,
     overrides: Sequence[str] = (),
+    worker_memory_gb: Optional[float] = None,
 ) -> List[dict]:
     names = list(ALGORITHMS) if algorithms is None else algorithms
     # Every algorithm runs on the same seeds, so runs are paired by seed.
     counts = (0, beacon_count) if with_beacons else (0,)
     tasks = [(algo_name, count, seed) for seed in seeds for algo_name in names for count in counts]
     results: Dict[int, dict] = {}
+    failures: List[str] = []
     matrix_start = time.monotonic()
     manager = multiprocessing.Manager() if show_progress else None
     progress = manager.dict() if manager is not None else None
-    executor = ProcessPoolExecutor(max_workers=workers, initializer=_init_worker, initargs=(progress,))
+    executor = make_executor(workers, _init_worker, progress, worker_memory_gb)
     try:
         futures: Dict[Future, int] = {
             executor.submit(
@@ -235,23 +277,30 @@ def run_matrix(
             finished, pending = wait(pending, timeout=STATUS_REFRESH_S, return_when=FIRST_COMPLETED)
             for future in finished:
                 index = futures[future]
-                row, run_elapsed = future.result()
+                label = run_label(*tasks[index])
+                try:
+                    row, run_elapsed = future.result()
+                except Exception as error:
+                    failures.append(label)
+                    report_failure(label, error, len(results) + len(failures), len(tasks))
+                    if progress is not None:
+                        progress.pop(label, None)
+                    continue
                 row = {"seed": tasks[index][2], **row}
                 results[index] = row
                 if csv_path:
                     append_csv_row(row, csv_path, write_header=len(results) == 1)
                 if progress is not None:
-                    label = run_label(*tasks[index])
                     progress.pop(label, None)
                     sys.stderr.write(
-                        f"\r\033[K✓ [{len(results)}/{len(tasks)}] {label} terminé en {format_duration(run_elapsed)} "
+                        f"\r\033[K✓ [{len(results) + len(failures)}/{len(tasks)}] {label} terminé en {format_duration(run_elapsed)} "
                         f"(delivery_ratio={row['delivery_ratio']:.3f}) — total écoulé "
                         f"{format_duration(time.monotonic() - matrix_start)}\n"
                     )
             if progress is not None:
                 running = sorted(progress.keys())
                 sys.stderr.write(
-                    render_status(running, progress, len(results), len(tasks), time.monotonic() - matrix_start)
+                    render_status(running, progress, len(results) + len(failures), len(tasks), time.monotonic() - matrix_start)
                 )
                 sys.stderr.flush()
     except KeyboardInterrupt:
@@ -263,7 +312,10 @@ def run_matrix(
             manager.shutdown()
     if progress is not None:
         sys.stderr.write("\r\033[K")
-    return [results[index] for index in range(len(tasks))]
+    rows = [results[index] for index in sorted(results)]
+    if failures:
+        raise RunsFailed(rows, failures)
+    return rows
 
 
 def summarize(rows: List[dict]) -> List[dict]:
@@ -325,6 +377,11 @@ def add_run_arguments(parser: argparse.ArgumentParser) -> None:
         "et churn.session_duration_range_s=LO,HI)",
     )
     add_override_arguments(parser)
+    parser.add_argument(
+        "--worker-memory-gb", type=float, default=None,
+        help="Memoire max de chaque simulation en Go (2^30 octets), Linux seulement : un run qui la depasse echoue "
+        "seul (MemoryError) au lieu de faire tuer tout le lancement. Defaut : pas de limite ; ~6 en medium",
+    )
 
 
 def run_config_kwargs(args: argparse.Namespace, error: Callable[[str], None]) -> Dict[str, Any]:
@@ -332,6 +389,8 @@ def run_config_kwargs(args: argparse.Namespace, error: Callable[[str], None]) ->
     overrides = (["churn.enabled=True"] if args.churn else []) + collect_overrides(args)
     if "beacons.count" in override_paths(overrides):
         error("--set beacons.count : le nombre de bornes se regle avec --beacon-count")
+    if args.worker_memory_gb is not None and (args.worker_memory_gb <= 0 or sys.platform != "linux"):
+        error("--worker-memory-gb doit etre > 0, et n'est appliquee que sous Linux")
     return dict(
         followup_probability=args.followup_probability,
         gps_fix_failure=args.gps_fix_failure,
@@ -409,31 +468,41 @@ def main(argv: Optional[List[str]] = None) -> None:
         except ValueError as error:
             parser.error(str(error))
         comparisons.append((size_args, config))
+    failures: List[str] = []
     for size_args, config in comparisons:
-        run_comparison(size_args, config, run_kwargs)
+        failures += run_comparison(size_args, config, run_kwargs)
+    if failures:
+        sys.exit(f"\nRuns en echec : {', '.join(failures)}")
 
 
-def run_comparison(args: argparse.Namespace, config: SimulationConfig, run_kwargs: Dict[str, Any]) -> None:
+def run_comparison(args: argparse.Namespace, config: SimulationConfig, run_kwargs: Dict[str, Any]) -> List[str]:
     if args.size is not None:
         print(f"\n=== --size {args.size} ({args.num_festivaliers} festivaliers) ===")
     stem = archive_stem(args.archive_dir, f"comparaison_{args.size}" if args.size else "comparaison")
     archive_csv = str(stem.with_suffix(".csv"))
     write_params(stem.with_suffix(".json"), vars(args), config)
-    rows = run_matrix(
-        seeds=args.seeds,
-        duration_s=args.duration,
-        num_festivaliers=args.num_festivaliers,
-        beacon_count=args.beacon_count,
-        with_beacons=args.with_beacons,
-        workers=args.workers,
-        show_progress=True,
-        csv_path=archive_csv,
-        mobility=args.mobility,
-        reply_probability=args.reply_probability,
-        size=args.size,
-        algorithms=args.algorithms,
-        **run_kwargs,
-    )
+    failures: List[str] = []
+    try:
+        rows = run_matrix(
+            seeds=args.seeds,
+            duration_s=args.duration,
+            num_festivaliers=args.num_festivaliers,
+            beacon_count=args.beacon_count,
+            with_beacons=args.with_beacons,
+            workers=args.workers,
+            show_progress=True,
+            csv_path=archive_csv,
+            mobility=args.mobility,
+            reply_probability=args.reply_probability,
+            size=args.size,
+            algorithms=args.algorithms,
+            worker_memory_gb=args.worker_memory_gb,
+            **run_kwargs,
+        )
+    except RunsFailed as error:
+        rows, failures = error.rows, error.failures
+    if not rows:
+        return failures
     write_csv(rows, archive_csv)
     if args.csv:
         write_csv(rows, args.csv)
@@ -450,6 +519,7 @@ def run_comparison(args: argparse.Namespace, config: SimulationConfig, run_kwarg
     print(f"\nArchive ecrite dans {archive_csv} / .json")
     if args.csv:
         print(f"\nExporte vers {args.csv}")
+    return failures
 
 
 if __name__ == "__main__":

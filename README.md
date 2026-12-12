@@ -206,7 +206,8 @@ pour `compare_algorithms.py`, qui sinon tourne sans bornes). Module :
 `--followup-probability`, `--gps-fix-failure`, `--random-charge`,
 `--no-outside-friends`, `--no-lost-messages`, `--schedule`, `--churn`
 (fenetres par `--set churn.arrival_window_s=LO,HI` et
-`churn.session_duration_range_s=LO,HI`), les six raccourcis et `--set`.
+`churn.session_duration_range_s=LO,HI`), `--worker-memory-gb` (Linux
+seulement, voir "Comparer les algorithmes"), les six raccourcis et `--set`.
 
 ## Comparer les algorithmes
 
@@ -246,6 +247,15 @@ direct. Chaque comparaison est archivee dans `archives/`
 du meme nom (arguments CLI et `SimulationConfig` complete, dans sa
 variante avec bornes). Chaque ligne du CSV est ecrite des que son run se
 termine, donc un run interrompu garde les resultats deja obtenus.
+Un run qui plante n'arrete pas les autres : il est signale par une ligne
+`✗ ... en echec`, les autres continuent et la commande sort en erreur a la
+fin avec la liste des runs en echec. A partir de Python 3.11, chaque
+processus est remplace apres son run, ce qui rend sa memoire au systeme
+(sinon un worker garde celle de son plus gros run jusqu'a la fin du
+lancement). Sous Linux, `--worker-memory-gb G` (aussi dans les sweeps)
+plafonne chaque simulation a G Go : un run qui depasse echoue seul
+(`MemoryError`) au lieu de faire tuer tout le lancement par l'OOM ; un
+worker medium monte a ~4,4 Go, `--worker-memory-gb 6` y laisse de la marge.
 `--csv CHEMIN` ecrit en plus une copie du CSV.
 
 ## Balayer les variantes de band_fanout
