@@ -44,7 +44,8 @@ def test_band_ranked_puts_destinations_then_the_band_farthest_first_then_the_gap
     contacts = [_node(2, 1.0), _node(3, 13.0), _node(4, 20.0), _node(5, 25.0), _node(6, 2.0)]
     rng = random.Random(0)
     assert [c.id for c in band_ranked(sender, contacts, (0.4, 0.7), ble, rng)] == [6, 4, 3, 5, 2]
-    assert [c.id for c in band_ranked(sender, contacts, (0.4, 0.4), ble, rng)] == [6, 3, 4, 2, 5]
+    assert [c.id for c in band_ranked(sender, contacts, (0.4, 0.4), ble, rng)] == [6, 3, 4, 5, 2]
+    # out of the band the gap is in dB: the very close neighbor (2) is the furthest from the target margin
 
 
 def test_rssi_range_fraction_is_noisy_and_counts_carry_loss():
