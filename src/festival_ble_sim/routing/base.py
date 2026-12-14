@@ -1,8 +1,10 @@
 from __future__ import annotations
 from abc import ABC, abstractmethod
+import random
 from enum import Enum, auto
-from typing import Dict, List, Optional, TYPE_CHECKING
+from typing import Dict, List, Optional, Tuple, TYPE_CHECKING
 from ..models import Message
+from ..radio import crowd_loss_db, link_margin_db
 
 if TYPE_CHECKING:
     from ..config import BleConfig
@@ -14,6 +16,46 @@ def per_destination_table_bytes(peer: "BaseNode", entry_bytes: int = 8) -> int:
     # The usual table answer: one entry (id + value) per destination the
     # peer carries messages for, e.g. when this node last met it.
     return entry_bytes * len({m.dst_id for m in peer.buffer.values()})
+
+
+def rssi_range_fraction(sender: "BaseNode", neighbor: "BaseNode", ble: "BleConfig", rng: random.Random) -> float:
+    # What a phone can tell from an advertisement's RSSI before connecting:
+    # its margin over the receiver sensitivity, with a fresh shadowing draw
+    # and the same crowd and carry losses as the engine's link margin. With
+    # the log-distance model, margin m puts the neighbor at
+    # 10^(-m / (10 n)) of the range those losses leave, so the result is a
+    # noisy fraction of the current (crowd-shrunk) range, no GPS needed.
+    radio = ble.phone_radio
+    distance_m = sender.position.distance_to(neighbor.position)
+    margin_db = link_margin_db(distance_m, radio, rng)
+    if ble.body_loss_db > 0.0:
+        margin_db -= crowd_loss_db(
+            distance_m, max(sender.crowd_density, neighbor.crowd_density), ble.body_loss_db, ble.body_width_m
+        )
+    margin_db -= sender.carry_loss_db + neighbor.carry_loss_db
+    return 10.0 ** (-margin_db / (10.0 * radio.path_loss_exponent))
+
+
+def band_ranked(
+    sender: "BaseNode",
+    neighbors: List["BaseNode"],
+    band: Tuple[float, float],
+    ble: "BleConfig",
+    rng: random.Random,
+) -> List["BaseNode"]:
+    # Like the default select_links ranking (destinations first) but past
+    # the destinations, neighbors whose RSSI-estimated range fraction falls
+    # in band come first, farthest first, then the rest by gap to the band:
+    # nearest-first keeps copies within a few metres of the source.
+    low, high = band
+    dst_ids = {m.dst_id for m in sender.buffer.values()}
+    ratios = {n.id: rssi_range_fraction(sender, n, ble, rng) for n in neighbors}
+
+    def key(n: "BaseNode") -> Tuple[bool, float, float]:
+        ratio = ratios[n.id]
+        return (n.id not in dst_ids, max(low - ratio, ratio - high, 0.0), -ratio)
+
+    return sorted(neighbors, key=key)
 
 
 class RoutingDecision(Enum):
