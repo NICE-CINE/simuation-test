@@ -55,6 +55,7 @@ class SimulationReport:
     # NICE latency targets: share of the spontaneous messages created that
     # arrived within 2 min (perfect) and within 10 min (acceptable).
     delivered_within_120s_ratio: float = 0.0
+    delivered_within_180s_ratio: float = 0.0
     delivered_within_600s_ratio: float = 0.0
 
 
@@ -202,6 +203,7 @@ class MetricsCollector:
             control_bytes=self._overhead_bytes["control"],
             overhead_bytes=all_bytes / all_delivered if all_delivered else 0.0,
             delivered_within_120s_ratio=within(120.0),
+            delivered_within_180s_ratio=within(180.0),
             delivered_within_600s_ratio=within(600.0),
         )
 
@@ -216,7 +218,8 @@ def format_report(report: SimulationReport) -> str:
         f"Taux de livraison         : {report.delivery_ratio * 100:.2f} %\n"
         f"Latence moyenne           : {report.avg_latency_s:.1f} s\n"
         f"Latence p95               : {report.p95_latency_s:.1f} s\n"
-        f"Livres en <= 2 / 10 min   : {report.delivered_within_120s_ratio * 100:.2f} %"
+        f"Livres en <= 2/3/10 min   : {report.delivered_within_120s_ratio * 100:.2f} %"
+        f" / {report.delivered_within_180s_ratio * 100:.2f} %"
         f" / {report.delivered_within_600s_ratio * 100:.2f} %\n"
         f"Nombre moyen de sauts     : {report.avg_hops:.2f}\n"
         f"Reponses creees / livrees : {report.replies_created} / {report.replies_delivered}"
