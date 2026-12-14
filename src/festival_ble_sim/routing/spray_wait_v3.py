@@ -12,6 +12,7 @@ if TYPE_CHECKING:
 _SPRAY_SINCE = "spray_since"
 _MOVE_WINDOW_S = 10.0
 _MOVE_MIN_M = 3.0
+_PURGE_EVERY_S = 60.0
 
 
 class SprayAndWaitV3Routing(SprayAndWaitV2Routing):
@@ -37,6 +38,7 @@ class SprayAndWaitV3Routing(SprayAndWaitV2Routing):
         self._ref: Dict[int, Tuple[float, object]] = {}
         self._moving: Dict[int, bool] = {}
         self._tick_now = 0.0
+        self._next_purge = _PURGE_EVERY_S
 
     def on_simulation_start(self, nodes: Dict[int, "BaseNode"]) -> None:
         super().on_simulation_start(nodes)
@@ -49,6 +51,10 @@ class SprayAndWaitV3Routing(SprayAndWaitV2Routing):
     def on_tick(self, now: float, neighbors_by_node: Dict[int, List["BaseNode"]]) -> None:
         super().on_tick(now, neighbors_by_node)
         self._tick_now = now
+        if now >= self._next_purge:
+            # A key is only read for a message still in that node's buffer.
+            self._next_purge = now + _PURGE_EVERY_S
+            self._gave = {k: v for k, v in self._gave.items() if k[1] in self._nodes[k[0]].buffer}
         if self._mover_first_s <= 0.0:
             return
         # Each phone's own motion sensor: its displacement over the last window.

@@ -142,3 +142,15 @@ def test_mover_first_bills_one_byte_only_when_on():
     a, b = _node(1), _node(2)
     assert _v3(mover_first_s=30.0).connection_table_bytes(a, b) == 1
     assert _v3().connection_table_bytes(a, b) == 0
+
+
+def test_gave_memory_is_purged_once_the_copy_left_the_buffer():
+    algo = _v3(needed_dials_spare=1)
+    a, b = _node(1), _node(2, 1.0)
+    algo.on_simulation_start({1: a, 2: b})
+    message = _msg(copies_left=4)
+    a.store_message(message)
+    algo.on_forward(message, a, b, dataclasses.replace(message, routing_state={"copies_left": 2}))
+    assert set(algo._gave) == {(1, 1), (2, 1)}
+    algo.on_tick(60.0, {})
+    assert set(algo._gave) == {(1, 1)}
