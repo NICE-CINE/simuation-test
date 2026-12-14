@@ -19,6 +19,7 @@ from .managed_flood import ManagedFloodRouting
 from .prophet import ProphetRouting
 from .spray_and_wait import SprayAndWaitRouting
 from .spray_wait_v2 import SprayAndWaitV2Routing
+from .spray_wait_v3 import SprayAndWaitV3Routing
 from .tide import TideRouting
 from .tide_g import TIDE_G2_KWARGS, TideGRouting
 from .tide_v2 import TideV2Routing
@@ -31,6 +32,7 @@ _FACTORIES: Dict[str, Callable[[int, int], RoutingAlgorithm]] = {
     "epidemic": lambda seed, copies: EpidemicRouting(),
     "spray_wait": lambda seed, copies: SprayAndWaitRouting(initial_copies=copies),
     "spray_wait_v2": lambda seed, copies: SprayAndWaitV2Routing(initial_copies=copies),
+    "spray_wait_v3": lambda seed, copies: SprayAndWaitV3Routing(initial_copies=copies, seed=seed),
     "prophet": lambda seed, copies: ProphetRouting(),
     "beacon_priority": lambda seed, copies: BeaconPriorityRouting(),
     "dasfv": lambda seed, copies: DasfVRouting(),
