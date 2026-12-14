@@ -15,7 +15,7 @@
 ### V3-1 — Liens longs (`link_band`)
 
 - **Mécanisme** : les voisins sont classés par leur position dans `band_ranked(sender, neighbors, link_band, ble, rng)` au lieu de leur distance. La logique v2 reste en place : places réservées B4 aux destinations des messages propres, destinataires de copies relayées avant les autres ; pour `least_recent`, le rang de bande remplace la distance comme dernier critère (`(relayed, last_link, rang)`).
-- **Paramètre** : `link_band: Optional[Tuple[float, float]]` ; v3 `(0.4, 0.4)`, eco v3 `(0.3, 0.3)` (l'énergie eco est proche de son plafond), éteint `None`.
+- **Paramètre** : `link_band: Optional[Tuple[float, float]]` ; v3 `(0.4, 0.4)`, eco v3 `(0.3, 0.3)` (l'énergie eco est proche de son plafond), éteint `None`. La bande est une bande de MARGE RSSI : « x % de la portée » n'est exact qu'en plein air ; en foule la perte de corps croît avec la distance, donc la bande 0,4 vise environ 0,56 de la portée réelle (chiffre de la relecture, supposé).
 - **RNG** : `random.Random(f"{seed}-band")`, créé seulement si la bande est allumée ; le `BleConfig` est gardé via `on_ble_config`.
 - **Pourquoi plus rapide** : chaque saut avance de ~0,4 R (6-12 m) au lieu de 1,5-5 m ; la zone couverte dans le TTL en sauts est 4 à 10 fois plus grande (estimation). Diagnostic : +5 à +12 points en ≤ 2 min en medium (estimation, non confirmée).
 - **Coût attendu** : énergie algo ×1,00 à ×1,08 (plus d'ouvertures si les partenaires sortent de portée), renvois ×1,2 sur tx/rx (~5 % de l'énergie algo) ; overhead ×0,95 à ×1,05 (estimations).

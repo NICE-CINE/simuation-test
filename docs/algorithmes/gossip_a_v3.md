@@ -7,7 +7,7 @@ Spec : `docs/algorithmes/specs/GOSSIP-A-V3.md`
 
 `gossip_a_v2` / `gossip_a_v2_eco` (`docs/algorithmes/gossip_a_v2.md`) plus deux idees pour livrer plus de messages en 2 min au plus, chacune un parametre du constructeur ; a leur valeur eteinte (`link_band=None`, facteurs a 1,0) les deux classes redonnent la v2 correspondante exactement.
 
-- **Liens longs** (`link_band`) : `select_links` classe les voisins non destinataires par `band_ranked` (`routing/base.py`) : ceux dont la part de portee, estimee au RSSI bruite, tombe dans la bande passent en premier, du plus loin au plus proche. v3 : `(0.4, 0.4)` ; eco v3 : `(0.3, 0.3)`.
+- **Liens longs** (`link_band`) : `select_links` classe les voisins non destinataires par `band_ranked` (`routing/base.py`) : ceux dont la part de portee, estimee au RSSI bruite, tombe dans la bande passent en premier, du plus loin au plus proche. v3 : `(0.4, 0.4)` ; eco v3 : `(0.3, 0.3)`. La bande est une bande de MARGE RSSI : « x % de la portée » n'est exact qu'en plein air ; en foule la perte de corps croît avec la distance, donc la bande 0,4 vise environ 0,56 de la portée réelle (chiffre de la relecture, supposé).
 - **Copies jeunes poussees** (`young_age_s`, `young_factor`, `old_age_s`, `old_factor`) : la probabilite de relais est multipliee par 4 pour une copie de moins de 90 s, par 0,5 pour une de plus de 300 s (bornee a 1). Memes valeurs pour eco.
 
 ## Diagramme

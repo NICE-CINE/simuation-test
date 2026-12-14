@@ -12,7 +12,7 @@ messages manques a 2 min le sont parce qu'aucune copie n'est a portee de la
 destination, les copies restant collees a la source.
 
 - `spray_band=(0.3, 0.3)` : en spray, les voisins sont classes avec
-  `band_ranked` (cible : 30 % de la portee estimee au RSSI bruite).
+  `band_ranked` (cible : 30 % de la portee estimee au RSSI bruite). La bande est une bande de MARGE RSSI : « x % de la portée » n'est exact qu'en plein air ; en foule la perte de corps croît avec la distance, donc la bande 0,4 vise environ 0,56 de la portée réelle (chiffre de la relecture, supposé).
 - `needed_dials_spare=1` : en spray, au plus `sum(ceil(log2 jetons)) + 1`
   voisins non destinataires (liens deja tenus deduits), sans ceux dont le
   porteur sait qu'ils ont la copie.

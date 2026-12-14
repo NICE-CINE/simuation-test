@@ -330,9 +330,14 @@ dernier saut valait la moitié de la latence.
   portée pour `gossip_a_v3`, **30 %** pour `gossip_a_v3_eco`. Raisonnement :
   chaque saut avance de 0,4 R (6 à 12 m) au lieu de 1,5 à 5 m, donc les 8
   sauts couvrent 50 à 100 m, soit la largeur du medium ; le dernier saut n'est
-  pas touché, les destinations passent toujours en tête. Pour eco, 30 % parce
-  que l'énergie (28,3 mAh) a un plafond de 31,1 mAh à ×1,10 et que le
-  diagnostic demandait de surveiller.
+  pas touché, les destinations passent toujours en tête. Pour eco, 30 % : l'énergie
+  (28,3 mAh) a un plafond de 31,1 mAh à ×1,10 et le diagnostic demandait de
+  surveiller ; décision de l'utilisateur du 14 déc. 2026, pas une
+  reconstruction.
+  - Les bandes sont des bandes de MARGE RSSI : « x % de la portée » n'est exact
+    qu'en plein air ; en foule la perte de corps croît avec la distance, donc la
+    bande 0,4 vise environ 0,56 de la portée réelle (chiffre de la relecture,
+    supposé).
   - Gain estimé : −35 à −60 s de latence moyenne en medium, soit **+5 à +12
     points en 2 min** (extrapolé du petit site, incertain).
   - Coût estimé : énergie algo ×1,00 à ×1,08, overhead ×0,95 à ×1,05. Risque :

@@ -13,7 +13,7 @@ relie les voisins les plus proches (souvent le meme groupe).
 - **bande de spray** (`spray_band`, `(0.4, 0.7)`) : un porteur qui a une copie
   en phase spray (plus d'un jeton) classe ses voisins avec `band_ranked` :
   destinataires, puis voisins dont la part de portee estimee au RSSI bruite
-  tombe dans la bande, du plus loin au plus proche, puis les autres. Chaque
+  tombe dans la bande, du plus loin au plus proche, puis les autres. La bande est une bande de MARGE RSSI : « x % de la portée » n'est exact qu'en plein air ; en foule la perte de corps croît avec la distance, donc la bande 0,4 vise environ 0,56 de la portée réelle (chiffre de la relecture, supposé). Chaque
   saut eloigne la copie de la source ;
 - **budget pour destinataire lointain** (`far_dst_factor` 1,5,
   `near_window_s` 300) : si la source n'a pas eu le destinataire a portee
