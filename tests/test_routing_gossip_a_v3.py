@@ -1,7 +1,7 @@
 from __future__ import annotations
 import random
 import sys
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 import pytest
 from festival_ble_sim.config import AreaConfig, BleConfig, SimulationConfig, TrafficConfig
@@ -93,7 +93,8 @@ def test_band_off_creates_no_band_rng():
 
 def _band_algo(**kwargs):
     algo = GossipAV3Routing(**{**OFF, "link_band": (0.4, 0.4), "reserved_dst_slots": 1, **kwargs})
-    algo.on_ble_config(BleConfig(shadowing_std_db=0.0) if "shadowing_std_db" in BleConfig.__dataclass_fields__ else BleConfig())
+    ble = BleConfig()
+    algo.on_ble_config(replace(ble, phone_radio=replace(ble.phone_radio, shadowing_std_db=0.0)))
     return algo
 
 

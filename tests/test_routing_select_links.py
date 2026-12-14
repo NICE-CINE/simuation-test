@@ -60,3 +60,17 @@ def test_rssi_range_fraction_is_noisy_and_counts_carry_loss():
     clear = rssi_range_fraction(a, b, ble, rng_a)
     b.carry_loss_db = 6.0
     assert rssi_range_fraction(a, b, ble, rng_b) > clear
+
+
+def test_rssi_range_fraction_grows_with_crowd_density():
+    import dataclasses
+    import random
+    from festival_ble_sim.config import BleConfig
+    from festival_ble_sim.routing.base import rssi_range_fraction
+    ble = BleConfig(body_loss_db=0.8)
+    ble = dataclasses.replace(ble, phone_radio=dataclasses.replace(ble.phone_radio, shadowing_std_db=0.0))
+    a, b = _node(1, 0.0), _node(2, 10.0)
+    sparse = rssi_range_fraction(a, b, ble, random.Random(0))
+    a.crowd_density = 1.0
+    dense = rssi_range_fraction(a, b, ble, random.Random(0))
+    assert dense > sparse
