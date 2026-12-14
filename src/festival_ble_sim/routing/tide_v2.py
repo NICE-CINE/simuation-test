@@ -49,13 +49,16 @@ class TideV2Routing(TideRouting):
                 return now - message.creation_time < self._reinjection_schedule[step][0]
         return True
 
+    def _ranked_picks(self, sender: "BaseNode", neighbors: List["BaseNode"], max_links: int) -> List["BaseNode"]:
+        return super().select_links(sender, neighbors, max_links)
+
     # Reads _tick_now, set by on_tick: needs on_tick, which run_simulation always fires (ble_config is passed).
     def select_links(self, sender: "BaseNode", neighbors: List["BaseNode"], max_links: int) -> List["BaseNode"]:
         messages = list(sender.buffer.values())
         dst_ids = {m.dst_id for m in messages}
         if self._passive_dst_links_only and all(self._passive(sender, m, self._tick_now) for m in messages):
             neighbors = [n for n in neighbors if n.id in dst_ids]
-        picks = super().select_links(sender, neighbors, max_links)
+        picks = self._ranked_picks(sender, neighbors, max_links)
         if self._dial_link_cap is None or self._engine_max_links is None:
             return picks
         # The engine offers max_concurrent_links minus the links already held.
