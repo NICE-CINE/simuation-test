@@ -2,7 +2,7 @@ from __future__ import annotations
 import random
 from typing import Callable, List, Optional, Tuple, TYPE_CHECKING
 from ..models import Message
-from .base import band_ranked
+from .base import band_ranked, check_band
 from .gossip_a_v2 import GossipAV2Routing
 
 if TYPE_CHECKING:
@@ -22,6 +22,7 @@ class GossipAV3Routing(GossipAV2Routing):
         seed: Optional[int] = 0,
         **kwargs,
     ) -> None:
+        check_band(link_band)
         if young_factor < 0 or old_factor < 0:
             raise ValueError("age factors must be >= 0")
         if young_age_s > old_age_s:
@@ -44,7 +45,7 @@ class GossipAV3Routing(GossipAV2Routing):
         return self._link_band is None and super()._v1_links()
 
     def _neighbor_rank(self, sender: "BaseNode", neighbors: List["BaseNode"]) -> Callable[["BaseNode"], float]:
-        if self._link_band is None:
+        if self._link_band is None or self._ble is None:
             return super()._neighbor_rank(sender, neighbors)
         order = {n.id: i for i, n in enumerate(band_ranked(sender, neighbors, self._link_band, self._ble, self._band_rng))}
         return lambda n: order[n.id]

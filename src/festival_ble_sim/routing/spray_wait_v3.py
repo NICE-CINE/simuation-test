@@ -2,7 +2,7 @@ from __future__ import annotations
 import random
 from typing import Dict, List, Optional, Set, Tuple, TYPE_CHECKING
 from ..models import Message
-from .base import RoutingDecision, band_ranked
+from .base import RoutingDecision, band_ranked, check_band
 from .spray_wait_v2 import SprayAndWaitV2Routing
 
 if TYPE_CHECKING:
@@ -26,6 +26,7 @@ class SprayAndWaitV3Routing(SprayAndWaitV2Routing):
         mover_first_s: float = 0.0,
         seed: Optional[int] = 0,
     ) -> None:
+        check_band(spray_band)
         super().__init__(initial_copies, useful_links_only)
         self._spray_band = spray_band
         self._needed_dials_spare = needed_dials_spare

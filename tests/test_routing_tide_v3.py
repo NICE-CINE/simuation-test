@@ -1,5 +1,6 @@
 from __future__ import annotations
 from dataclasses import replace
+import pytest
 from festival_ble_sim.config import AreaConfig, BleConfig, SimulationConfig
 from festival_ble_sim.models import Message, Position
 from festival_ble_sim.nodes import BaseNode
@@ -95,3 +96,9 @@ def test_far_destination_gets_a_bigger_initial_budget():
     base = l0(1.0, factor=1.0)
     assert l0(None) == min(16, round(base * 1.5)) > base
     assert l0(1.0) == base
+
+
+def test_invalid_band():
+    for band in ((0.7, 0.4), (0.0, 0.5), (-0.1, 0.5)):
+        with pytest.raises(ValueError):
+            TideV3Routing(spray_band=band)

@@ -2,7 +2,7 @@ from __future__ import annotations
 import random
 from typing import Any, List, Optional, Tuple, TYPE_CHECKING
 from ..models import Message
-from .base import RoutingDecision, band_ranked
+from .base import RoutingDecision, band_ranked, check_band
 from .tide import _L0, _REINJECTIONS, _TOKENS
 from .tide_v2 import TideV2Routing
 
@@ -22,6 +22,7 @@ class TideV3Routing(TideV2Routing):
         seed: Optional[int] = 0,
         **kwargs: Any,
     ) -> None:
+        check_band(spray_band)
         super().__init__(seed=seed, **kwargs)
         self._spray_band = spray_band
         self._far_dst_factor = far_dst_factor

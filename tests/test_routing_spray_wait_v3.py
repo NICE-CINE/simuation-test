@@ -1,5 +1,7 @@
 import dataclasses
 
+import pytest
+
 from festival_ble_sim.config import AreaConfig, BleConfig, EnergyConfig, SimulationConfig, TrafficConfig
 from festival_ble_sim.models import Message, Position
 from festival_ble_sim.nodes import BaseNode
@@ -154,3 +156,9 @@ def test_gave_memory_is_purged_once_the_copy_left_the_buffer():
     assert set(algo._gave) == {(1, 1), (2, 1)}
     algo.on_tick(60.0, {})
     assert set(algo._gave) == {(1, 1)}
+
+
+def test_invalid_band():
+    for band in ((0.7, 0.4), (0.0, 0.5), (-0.1, 0.5)):
+        with pytest.raises(ValueError):
+            _v3(spray_band=band)

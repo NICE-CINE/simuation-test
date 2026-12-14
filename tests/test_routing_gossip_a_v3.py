@@ -74,6 +74,18 @@ def test_invalid_parameters():
         GossipAV3Routing(young_age_s=400.0)
 
 
+def test_invalid_band():
+    for band in ((0.7, 0.4), (0.0, 0.5), (-0.1, 0.5)):
+        with pytest.raises(ValueError):
+            GossipAV3Routing(link_band=band)
+
+
+def test_select_links_without_ble_config_falls_back_to_v2_rank():
+    a = _node(1)
+    a.store_message(_msg())
+    GossipAV3Routing(link_band=(0.4, 0.4), reserved_dst_slots=1).select_links(a, [_node(2, x=1.0)], 2)
+
+
 def test_band_off_creates_no_band_rng():
     assert GossipAV3Routing(**OFF)._band_rng is None
     assert GossipAV3Routing(seed=5)._band_rng is not None

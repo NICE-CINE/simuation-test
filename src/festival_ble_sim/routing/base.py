@@ -19,6 +19,11 @@ def per_destination_table_bytes(peer: "BaseNode", entry_bytes: int = 8) -> int:
     return entry_bytes * len({m.dst_id for m in peer.buffer.values()})
 
 
+def check_band(band: Optional[Tuple[float, float]]) -> None:
+    if band is not None and not 0.0 < band[0] <= band[1]:
+        raise ValueError("band must satisfy 0 < low <= high")
+
+
 def rssi_margin_db(sender: "BaseNode", neighbor: "BaseNode", ble: "BleConfig", rng: random.Random) -> float:
     # What a phone can tell from an advertisement's RSSI before connecting:
     # its margin over the receiver sensitivity, with a fresh shadowing draw
