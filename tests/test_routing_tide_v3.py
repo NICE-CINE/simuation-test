@@ -31,14 +31,14 @@ def test_v3_with_every_idea_off_reproduces_v2():
     assert v2.messages_delivered > 0
     assert repr(v3) == repr(v2)
     for key in OFF:
-        value = dict(spray_band=(0.4, 0.7), far_dst_factor=1.5)[key]
+        value = dict(spray_band=(0.3, 0.45), far_dst_factor=1.5)[key]
         alone = run_simulation(config, routing_algorithm=TideV3Routing(seed=3, **dict(OFF, **{key: value})))
         assert repr(alone) != repr(v2), key
 
 
 def test_registry_builds_v3_with_the_run_seed():
     algo = build_routing("tide_v3", 3)
-    assert isinstance(algo, TideV3Routing) and algo._spray_band == (0.4, 0.7) and algo._far_dst_factor == 1.5
+    assert isinstance(algo, TideV3Routing) and algo._spray_band == (0.3, 0.45) and algo._far_dst_factor == 1.5
     assert algo._rng.random() == TideV2Routing(seed=3)._rng.random()
     assert TideV3Routing()._max_syncs == 5
 

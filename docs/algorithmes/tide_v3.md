@@ -10,10 +10,10 @@ plus de messages en 2 min au plus. Le diagnostic montre que le retard est la
 phase de recherche : les copies restent pres de la source, car `select_links`
 relie les voisins les plus proches (souvent le meme groupe).
 
-- **bande de spray** (`spray_band`, `(0.4, 0.7)`) : un porteur qui a une copie
+- **bande de spray** (`spray_band`, `(0.3, 0.45)`) : un porteur qui a une copie
   en phase spray (plus d'un jeton) classe ses voisins avec `band_ranked` :
   destinataires, puis voisins dont la part de portee estimee au RSSI bruite
-  tombe dans la bande, du plus loin au plus proche, puis les autres. La bande est une bande de MARGE RSSI : « x % de la portée » n'est exact qu'en plein air ; en foule la perte de corps croît avec la distance, donc la bande 0,4 vise environ 0,56 de la portée réelle (chiffre de la relecture, supposé). Chaque
+  tombe dans la bande, du plus loin au plus proche, puis les autres. La bande est une bande de MARGE RSSI : « x % de la portée » n'est exact qu'en plein air ; en foule la perte de corps croît avec la distance, donc la bande 0,4 vise environ 0,56 de la portée réelle (chiffre de la relecture, supposé). Défaut ramené de (0.4, 0.7) à (0.3, 0.45) par décision de l'utilisateur le 15 déc. 2026, après la relecture : « le plus loin d'abord » dans 0,4–0,7 choisit des liens au bord de la portée (~2,8 dB de marge avec la radio de la CLI, pertes et renvois élevés, liens qui sortent de portée pendant les 12 s de mise en connexion ; calcul, non simulé). (0.4, 0.7) reste une variante à tester. Chaque
   saut eloigne la copie de la source ;
 - **budget pour destinataire lointain** (`far_dst_factor` 1,5,
   `near_window_s` 300) : si la source n'a pas eu le destinataire a portee
@@ -33,7 +33,7 @@ flowchart TD
     L1 --> T["Tick : voisins a portee"]
     L0 --> T
     T --> S{"Une copie en phase spray (plus d'1 jeton) ?"}
-    S -- oui --> B["Classement : destinataires, bande 0,4-0,7 du plus loin au plus proche, reste"]
+    S -- oui --> B["Classement : destinataires, bande 0,3-0,45 du plus loin au plus proche, reste"]
     S -- non --> N["Classement de tide_v2 : destinataires, plus proches"]
     B --> C["Porteurs passifs puis plafond de 3 liens (tide_v2)"]
     N --> C

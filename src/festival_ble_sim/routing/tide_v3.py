@@ -16,7 +16,7 @@ class TideV3Routing(TideV2Routing):
     # latency ideas; None / 1.0 give tide_v2 back exactly.
     def __init__(
         self,
-        spray_band: Optional[Tuple[float, float]] = (0.4, 0.7),
+        spray_band: Optional[Tuple[float, float]] = (0.3, 0.45),
         far_dst_factor: float = 1.5,
         near_window_s: float = 300.0,
         seed: Optional[int] = 0,

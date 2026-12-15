@@ -401,11 +401,11 @@ pas les niveaux).
 
 **Idées retenues**
 
-- **Bande de spray** (`spray_band = (0.4, 0.7)`, via `band_ranked`) : pour un
-  porteur qui a une copie en spray, voisins dans 0,4 à 0,7 de la portée, les
+- **Bande de spray** (`spray_band = (0.3, 0.45)`, via `band_ranked`) : pour un
+  porteur qui a une copie en spray, voisins dans 0,3 à 0,45 de la portée, les
   plus loin d'abord. Les règles v2 (porteurs passifs, `dial_link_cap`) sont
-  conservées. Raisonnement : chaque saut éloigne la copie de 0,4 à 0,7 portée
-  au lieu de 1 à 3 m, ce qui attaque directement la phase de recherche.
+  conservées. Raisonnement : chaque saut éloigne la copie de 0,3 à 0,45 portée
+  au lieu de 1 à 3 m, ce qui attaque directement la phase de recherche. Défaut ramené de (0.4, 0.7) à (0.3, 0.45) par décision de l'utilisateur le 15 déc. 2026, après la relecture : « le plus loin d'abord » dans 0,4–0,7 choisit des liens au bord de la portée (~2,8 dB de marge avec la radio de la CLI, pertes et renvois élevés, liens qui sortent de portée pendant les 12 s de mise en connexion ; calcul, non simulé). (0.4, 0.7) reste une variante à tester.
   - **Prototype (une graine, run court, distance exacte comme proxy du
     signal ; sens seulement)** : ≤ 2 min 78,8 → 84,3 % (+5,5 points) ; ≤ 3 min
     88,0 → 94,5 % ; livraison 96,8 → 98,6 % ; overhead ×0,94 ; énergie algo
