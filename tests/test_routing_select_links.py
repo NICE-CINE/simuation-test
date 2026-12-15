@@ -74,3 +74,25 @@ def test_rssi_range_fraction_grows_with_crowd_density():
     a.crowd_density = 1.0
     dense = rssi_range_fraction(a, b, ble, random.Random(0))
     assert dense > sparse
+
+
+def test_band_ranked_inlined_margin_matches_rssi_margin_db_in_a_crowd():
+    import dataclasses
+    import random
+    from festival_ble_sim.config import BleConfig
+    from festival_ble_sim.routing.base import band_ranked, rssi_margin_db
+    ble = dataclasses.replace(BleConfig(), body_loss_db=0.8)
+    sender = _node(1, 0.0)
+    sender.crowd_density, sender.carry_loss_db = 1.5, 3.0
+    contacts = [_node(i, float(i)) for i in range(2, 30)]
+    for i, c in enumerate(contacts):
+        c.crowd_density, c.carry_loss_db = (i % 4) * 0.5, float(i % 3)
+    band = (0.3, 0.45)
+    ranked = band_ranked(sender, contacts, band, ble, random.Random(7))
+    rng = random.Random(7)
+    margins = {c.id: rssi_margin_db(sender, c, ble, rng) for c in contacts}
+    import math
+    scale = -10.0 * ble.phone_radio.path_loss_exponent
+    lo, hi = scale * math.log10(band[1]), scale * math.log10(band[0])
+    expected = sorted(contacts, key=lambda c: (max(lo - margins[c.id], margins[c.id] - hi, 0.0), margins[c.id]))
+    assert [c.id for c in ranked] == [c.id for c in expected]
