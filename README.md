@@ -83,6 +83,14 @@ Low Energy entre les participants d'un festival.
     source .venv/bin/activate
     pip install -e ".[dev]"
 
+Pour les longues campagnes, PyPy va environ 2,5 fois plus vite, mais une
+même graine n'y donne pas le même run qu'en CPython : ne jamais comparer
+les deux (le `.json` d'archive dit lequel a tourné). Installation et
+mesures : `docs/calcul/pypy.md`.
+
+    uv venv --python pypy3.11 .venv-pypy
+    uv pip install --python .venv-pypy/bin/python -e ".[dev]"
+
 ## Lancer une simulation
 
     python main.py
