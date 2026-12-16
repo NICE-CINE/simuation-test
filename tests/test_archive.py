@@ -1,4 +1,5 @@
 import json
+import platform
 import subprocess
 from festival_ble_sim import archive
 from festival_ble_sim.config import SimulationConfig
@@ -44,3 +45,10 @@ def test_untracked_archives_do_not_mark_the_run_dirty():
     finally:
         probe.unlink()
     assert not any("zz-probe-untracked" in line for line in status)
+
+
+def test_params_record_the_python_interpreter(tmp_path):
+    path = tmp_path / "run.json"
+    archive.write_params(path, {}, SimulationConfig())
+    python = json.loads(path.read_text())["python"]
+    assert python == {"implementation": platform.python_implementation(), "version": platform.python_version()}
