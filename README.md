@@ -97,7 +97,8 @@ mesures : `docs/calcul/pypy.md`.
 
 Le rapport est affiche dans le terminal et archive dans `archives/` :
 `<date>_<heure>_<algo>.txt` (rapport) + `.json` du meme nom (arguments
-CLI et `SimulationConfig` complete, pour pouvoir rejouer le run), ex.
+CLI, `SimulationConfig` complete, etat git et interpreteur Python
+(`python`) : pour pouvoir rejouer le run), ex.
 `archives/2026-09-29_15-03-26_spray_wait.txt`.
 
 ### Options CLI
@@ -107,7 +108,7 @@ CLI et `SimulationConfig` complete, pour pouvoir rejouer le run), ex.
 
 `python main.py --help` liste les options ci-dessous (avec leurs valeurs par
 defaut) et les autres commandes ; `python main.py --help-all` affiche en plus
-l'aide complete de chaque script (`compare_algorithms.py` et les deux
+l'aide complete de chaque script (`compare_algorithms.py` et les
 balayages).
 
 Options disponibles :
@@ -203,13 +204,13 @@ refuse en listant les champs possibles, une valeur interdite par les
 verifications de la config. Les `--set` s'appliquent apres les autres
 options, et `--cooldown` (s'il n'est pas donne) suit un TTL change. Ils
 sont archives dans le `.json` du run avec la config finale.
-`compare_algorithms.py` et les deux balayages refusent `--set beacons.count`
+`compare_algorithms.py` et les balayages refusent `--set beacons.count`
 (le nombre de bornes se regle avec `--beacon-count`, plus `--with-beacons`
 pour `compare_algorithms.py`, qui sinon tourne sans bornes). Module :
 `festival_ble_sim/overrides.py`.
 
-**Options communes aux trois scripts** (`compare_algorithms.py`,
-`sweep_band_fanout.py`, `sweep_fresh_spray_tokens.py`, via
+**Options communes aux quatre scripts** (`compare_algorithms.py`,
+`sweep_band_fanout.py`, `sweep_fresh_spray_tokens.py`, `sweep_routing.py`, via
 `compare_algorithms.add_run_arguments`) : `--cooldown`, `--warmup`,
 `--followup-probability`, `--gps-fix-failure`, `--random-charge`,
 `--no-outside-friends`, `--no-lost-messages`, `--schedule`, `--churn`
@@ -313,6 +314,27 @@ regler avec `--set`"). Archive :
 `<date>_<heure>_sweep_fresh_spray_tokens.csv` + `.json` ; la liste des
 jetons n'est que dans les arguments CLI du `.json`. Resultats a 5 000
 festivaliers : `docs/algorithmes/fresh_spray.md`.
+
+## Balayer les parametres d'un algorithme
+
+    python scripts/sweep_routing.py --algorithm tide --size small --seeds 1 2 3 \
+        --workers 6 --reply-probability 0.5 --variant "" \
+        --variant "max_syncs_per_minute=None" \
+        --variant "reinjection_schedule_s=(90, 180, 600)"
+
+Comme `sweep_band_fanout.py`, mais pour n'importe quel algorithme du
+registre (`--algorithm`) : chaque `--variant` est une liste d'arguments du
+constructeur separes par `;`, en valeurs Python (`4`, `0.2`, `None`,
+`(90, 180, 600)`) ; `--variant ""` = les defauts (c'est aussi le defaut sans
+`--variant`). Le script reconstruit `type(build_routing(nom, seed))` avec les
+seuls arguments de la variante (plus `seed` si le constructeur le prend) : les
+defauts d'une variante vont donc dans le `__init__` de sa sous-classe, jamais
+dans la lambda du registre. Meme matrice d'options que `compare_algorithms.py`
+(`--size`, `--mobility`, `--beacon-count` defaut 0, `--seeds` defaut `1 2 3`,
+`--duration` defaut 3600, `--num-festivaliers` defaut 200, `--workers`
+defaut 2, `--reply-probability`, options communes). Archive :
+`<date>_<heure>_sweep_<algo>.csv` + `.json` ; les chaines de variantes ne
+sont que dans les arguments CLI du `.json`.
 
 ## Trafic
 
