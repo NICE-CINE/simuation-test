@@ -126,4 +126,5 @@ def test_nice_latency_shares_count_against_every_created_message():
         collector.record_delivery(m, delivered_at=at)
     report = collector.build_report(node_energy_consumed_mah=[], dead_node_count=0)
     assert report.delivered_within_120s_ratio == pytest.approx(1 / 4)
+    assert report.delivered_within_180s_ratio == pytest.approx(2 / 4)
     assert report.delivered_within_600s_ratio == pytest.approx(3 / 4)

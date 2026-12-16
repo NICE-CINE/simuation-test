@@ -31,6 +31,7 @@ REPORT_FIELDS = [
     "avg_latency_s",
     "p95_latency_s",
     "delivered_within_120s_ratio",
+    "delivered_within_180s_ratio",
     "delivered_within_600s_ratio",
     "avg_hops",
     "overhead",

@@ -1,6 +1,6 @@
 from __future__ import annotations
 import math
-from typing import Dict, List, Optional, TYPE_CHECKING
+from typing import Callable, Dict, List, Optional, TYPE_CHECKING
 from .gossip_a import GossipARouting
 
 if TYPE_CHECKING:
@@ -57,12 +57,16 @@ class GossipAV2Routing(GossipARouting):
     def _v1_links(self) -> bool:
         return self._reserved_dst_slots == 0 and self._link_choice == "nearest"
 
+    def _neighbor_rank(self, sender: "BaseNode", neighbors: List["BaseNode"]) -> Callable[["BaseNode"], float]:
+        position = sender.position
+        return lambda n: position.distance_squared_to(n.position)
+
     def select_links(self, sender: "BaseNode", neighbors: List["BaseNode"], max_links: int) -> List["BaseNode"]:
         if self._v1_links():
             return super().select_links(sender, neighbors, max_links)
         now = self._tick_now
         # Same RSSI proxy as the base select_links.
-        position = sender.position
+        rank = self._neighbor_rank(sender, neighbors)
         # GOSSIP-A relays only see an anonymous tag (GOSSIP-A.md §2.2): the
         # reserve is for the destinations of the sender's own messages. A
         # relayed copy's destination keeps the base's "destinations first"
@@ -71,7 +75,7 @@ class GossipAV2Routing(GossipARouting):
         all_dsts = {m.dst_id for m in sender.buffer.values()}
         own = {m.dst_id for m in sender.buffer.values() if m.src_id == sender.id} if self._reserved_dst_slots else all_dsts
         relayed = all_dsts - own
-        dsts = sorted((n for n in neighbors if n.id in own), key=lambda n: position.distance_squared_to(n.position))
+        dsts = sorted((n for n in neighbors if n.id in own), key=rank)
         others = [n for n in neighbors if n.id not in own]
         if self._link_choice == "least_recent":
             linked = self._linked.get(sender.id, {})
@@ -81,9 +85,9 @@ class GossipAV2Routing(GossipARouting):
                 t = linked.get(n.id, -math.inf)
                 return t if t > horizon else -math.inf
 
-            others.sort(key=lambda n: (n.id not in relayed, last_link(n), position.distance_squared_to(n.position)))
+            others.sort(key=lambda n: (n.id not in relayed, last_link(n), rank(n)))
         else:
-            others.sort(key=lambda n: (n.id not in relayed, position.distance_squared_to(n.position)))
+            others.sort(key=lambda n: (n.id not in relayed, rank(n)))
         # max_links is the sender's free slots: once it holds
         # max_concurrent_links - reserved_dst_slots links it only dials its own
         # destinations, which frees slots at both ends (soft cap: others may

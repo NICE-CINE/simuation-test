@@ -1,8 +1,11 @@
 from __future__ import annotations
 from abc import ABC, abstractmethod
+import math
+import random
 from enum import Enum, auto
-from typing import Dict, List, Optional, TYPE_CHECKING
+from typing import Dict, List, Optional, Tuple, TYPE_CHECKING
 from ..models import Message
+from ..radio import crowd_loss_db, link_margin_db
 
 if TYPE_CHECKING:
     from ..config import BleConfig
@@ -14,6 +17,75 @@ def per_destination_table_bytes(peer: "BaseNode", entry_bytes: int = 8) -> int:
     # The usual table answer: one entry (id + value) per destination the
     # peer carries messages for, e.g. when this node last met it.
     return entry_bytes * len({m.dst_id for m in peer.buffer.values()})
+
+
+def check_band(band: Optional[Tuple[float, float]]) -> None:
+    if band is not None and not 0.0 < band[0] <= band[1]:
+        raise ValueError("band must satisfy 0 < low <= high")
+
+
+def rssi_margin_db(sender: "BaseNode", neighbor: "BaseNode", ble: "BleConfig", rng: random.Random) -> float:
+    # What a phone can tell from an advertisement's RSSI before connecting:
+    # its margin over the receiver sensitivity, with a fresh shadowing draw
+    # and the same crowd and carry losses as the engine's link margin.
+    distance_m = sender.position.distance_to(neighbor.position)
+    margin_db = link_margin_db(distance_m, ble.phone_radio, rng)
+    if ble.body_loss_db > 0.0:
+        margin_db -= crowd_loss_db(
+            distance_m, max(sender.crowd_density, neighbor.crowd_density), ble.body_loss_db, ble.body_width_m
+        )
+    return margin_db - sender.carry_loss_db - neighbor.carry_loss_db
+
+
+def rssi_range_fraction(sender: "BaseNode", neighbor: "BaseNode", ble: "BleConfig", rng: random.Random) -> float:
+    # With the log-distance model, margin m puts the neighbor at
+    # 10^(-m / (10 n)) of the range those losses leave, so the result is a
+    # noisy fraction of the current (crowd-shrunk) range, no GPS needed.
+    return 10.0 ** (-rssi_margin_db(sender, neighbor, ble, rng) / (10.0 * ble.phone_radio.path_loss_exponent))
+
+
+def band_ranked(
+    sender: "BaseNode",
+    neighbors: List["BaseNode"],
+    band: Tuple[float, float],
+    ble: "BleConfig",
+    rng: random.Random,
+) -> List["BaseNode"]:
+    # Like the default select_links ranking (destinations first) but past
+    # the destinations, neighbors whose RSSI-estimated range fraction falls
+    # in band come first, farthest (lowest margin) first, then the rest by
+    # gap to the band: nearest-first keeps copies within a few metres of the
+    # source. Compared in dB against margins precomputed from the band
+    # (fraction r <-> margin -10 n log10 r, no pow per neighbor); out of the
+    # band the gap is therefore in dB, not in fraction of range.
+    low, high = band
+    scale = -10.0 * ble.phone_radio.path_loss_exponent
+    margin_lo = scale * math.log10(high)
+    margin_hi = scale * math.log10(low)
+    dst_ids = {m.dst_id for m in sender.buffer.values()}
+    # rssi_margin_db inlined: this runs for every candidate of every node
+    # every tick, so the nested calls and attribute reads are the cost.
+    radio = ble.phone_radio
+    sigma = radio.shadowing_std_db
+    gauss = rng.gauss
+    log10 = math.log10
+    ref_d = radio.reference_distance_m
+    slope = 10.0 * radio.path_loss_exponent
+    base_db = radio.tx_power_dbm - radio.reference_loss_db - radio.receiver_sensitivity_dbm
+    crowd_k = ble.body_loss_db * ble.body_width_m
+    sx, sy, s_carry, s_density = sender.position.x, sender.position.y, sender.carry_loss_db, sender.crowd_density
+    keyed = []
+    for n in neighbors:
+        distance_m = math.hypot(sx - n.position.x, sy - n.position.y)
+        margin = base_db - slope * log10(max(distance_m, ref_d) / ref_d)
+        if sigma > 0.0:
+            margin += gauss(0.0, sigma)
+        if crowd_k > 0.0:
+            margin -= crowd_k * max(s_density, n.crowd_density) * distance_m
+        margin -= s_carry + n.carry_loss_db
+        keyed.append((n.id not in dst_ids, max(margin_lo - margin, margin - margin_hi, 0.0), margin, n))
+    keyed.sort(key=lambda t: t[:3])
+    return [t[3] for t in keyed]
 
 
 class RoutingDecision(Enum):

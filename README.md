@@ -103,8 +103,8 @@ l'aide complete de chaque script (`compare_algorithms.py` et les deux
 balayages).
 
 Options disponibles :
-- `--routing` : `epidemic` (defaut), `spray_wait`, `spray_wait_v2`, `prophet`,
-  `beacon_priority`, `dasfv`, `dasfv_v2`, `gossip_a`, `gossip_a_v2`, `gossip_a_v2_eco`, `bubble_f`, `managed_flood`, `tide`, `tide_g`, `tide_g2`, `tide_v2`, `fresh_spray`, `geo_spray_focus`, `eco_sf`, `band_fanout`, `bitchat`, `horizon` ou `horizon_v2` (un seul choix a la fois, pas de `|`).
+- `--routing` : `epidemic` (defaut), `spray_wait`, `spray_wait_v2`, `spray_wait_v3`, `prophet`,
+  `beacon_priority`, `dasfv`, `dasfv_v2`, `gossip_a`, `gossip_a_v2`, `gossip_a_v2_eco`, `gossip_a_v3`, `gossip_a_v3_eco`, `bubble_f`, `managed_flood`, `tide`, `tide_g`, `tide_g2`, `tide_v2`, `tide_v3`, `fresh_spray`, `geo_spray_focus`, `eco_sf`, `band_fanout`, `bitchat`, `horizon` ou `horizon_v2` (un seul choix a la fois, pas de `|`).
   `band_fanout` n'a pas d'option dediee : `main.py` le lance avec ses
   defauts (`fanout=3`, `max_hops=4`, bande 40-60 %, purge activee) et
   `--seed` pour le tirage des relais ; pour faire varier ses parametres,
@@ -217,8 +217,8 @@ seulement, voir "Comparer les algorithmes"), les six raccourcis et `--set`.
         [--random-charge] [--no-outside-friends] [--no-lost-messages] [--schedule] [--churn] \
         [--no-gps-noise] [--max-links 4] [--set traffic.message_ttl_s=900 ...]
 
-Lance automatiquement la matrice {epidemic, spray_wait, spray_wait_v2, prophet,
-beacon_priority, dasfv, dasfv_v2, gossip_a, gossip_a_v2, gossip_a_v2_eco, bubble_f, managed_flood, tide, tide_g, tide_g2, tide_v2, fresh_spray, geo_spray_focus, eco_sf, band_fanout, bitchat, horizon, horizon_v2} sans bornes (avec `--with-beacons` : x {avec `--beacon-count` (defaut 6)/sans bornes}) avec le meme seed pour chaque run
+Lance automatiquement la matrice {epidemic, spray_wait, spray_wait_v2, spray_wait_v3, prophet,
+beacon_priority, dasfv, dasfv_v2, gossip_a, gossip_a_v2, gossip_a_v2_eco, gossip_a_v3, gossip_a_v3_eco, bubble_f, managed_flood, tide, tide_g, tide_g2, tide_v2, tide_v3, fresh_spray, geo_spray_focus, eco_sf, band_fanout, bitchat, horizon, horizon_v2} sans bornes (avec `--with-beacons` : x {avec `--beacon-count` (defaut 6)/sans bornes}) avec le meme seed pour chaque run
 (comparabilite equitable) et affiche un tableau comparatif
 (taux de livraison, latence, sauts, overhead, energie, drops).
 
@@ -405,7 +405,7 @@ colonnes du CSV :
 |---|---|
 | Taux de livraison (`delivery_ratio`) | messages spontanes livres / messages spontanes crees (relances comprises, **reponses exclues** : leur nombre depend de ce que l'algo a deja livre), sur les seuls messages crees pendant `--duration` : le run continue ensuite `--cooldown` secondes (defaut : le TTL, 1800 s ; trafic compris) pour leur laisser le temps d'arriver. Avant `--duration`, `--warmup` secondes (defaut : 2700, la pause la plus longue) de mobilite seule (ni radio, ni trafic, ni energie) evitent de mesurer le depart synchronise de toute la foule ; les tables de rencontre des algos repartent vides a la fin de la chauffe. Toutes les colonnes de messages, transmissions et pertes ne comptent que ces messages ; l'energie, les noeuds a plat et les evictions couvrent tout le run |
 | Latence moyenne / p95 (`avg_latency_s`, `p95_latency_s`) | delai entre la creation et la **premiere** livraison, sur les messages spontanes livres seulement |
-| Livres en <= 2 / 10 min (`delivered_within_120s_ratio`, `delivered_within_600s_ratio`) | objectifs de latence NICE (parfait / acceptable) : part des messages spontanes **crees** livres dans ce delai |
+| Livres en <= 2 / 3 / 10 min (`delivered_within_120s_ratio`, `delivered_within_180s_ratio`, `delivered_within_600s_ratio`) | objectifs de latence NICE (parfait / acceptable) : part des messages spontanes **crees** livres dans ce delai |
 | Sauts moyens (`avg_hops`) | sauts de la copie livree en premier (messages spontanes) |
 | Reponses (`replies_created`, `replies_delivered`, `reply_delivery_ratio`) | messages crees par `--reply-probability` en reaction a une livraison, rapportes a part. Elles consomment quand meme du debit radio : la charge depend donc encore un peu de l'algo |
 | Surcharge (`overhead`) | (tentatives de transmission - messages livres) / messages livres, comme dans The ONE : transmissions en plus de la livraison elle-meme, 0 pour une livraison directe sans autre copie. Une retransmission sur un lien qui perd p compte pour 1/(1-p) tentative. Le backhaul n'y est pas |
@@ -673,6 +673,15 @@ un fichier par algorithme dans `docs/algorithmes/specs/`.
   utiles seulement : un porteur dont toutes les copies attendent ne se
   connecte qu'a ses destinations ; chaque idee est un parametre du
   constructeur.
+- `spray_wait_v3` (`routing/spray_wait_v3.py`) — `spray_wait_v2` plus, pendant
+  le spray, des liens vers 0,3 de la portee (`spray_band`), seulement les liens
+  qu'il peut remplir (`needed_dials_spare=1`, sans les voisins a qui il a
+  deja donne la copie) et pas de jetons aux amis (`skip_friends`) ; option
+  eteinte `mover_first_s` (jetons d'abord aux contacts en mouvement, 1 octet
+  facture). Tout eteint redonne `spray_wait_v2` (`docs/algorithmes/spray_wait_v3.md`).
+  Les bandes passent par `routing.base.band_ranked` : part de portee estimee
+  au RSSI bruite des annonces (ombrage, foule, port), donc une bande de
+  marge radio, sans GPS ni oracle.
 - `prophet` (`routing/prophet.py`) — routage probabiliste par
   predictabilite de rencontre entre noeuds, avec vieillissement dans le
   temps.
@@ -722,6 +731,14 @@ un fichier par algorithme dans `docs/algorithmes/specs/`.
   constructeur ; a sa valeur v1 les deux redonnent `gossip_a` exactement
   (`docs/algorithmes/gossip_a_v2.md`). Leur enregistrement ajoute deux runs
   par graine a la comparaison par defaut.
+- `gossip_a_v3` et `gossip_a_v3_eco` (`routing/gossip_a_v3.py`) — les v2 plus
+  des liens longs (`link_band`, vers 0,4 de la portee, 0,3 pour l'eco) et une
+  probabilite de relais x4 pour les copies de moins de 90 s, x0,5 apres
+  300 s. Tout eteint redonne `gossip_a_v2` / `gossip_a_v2_eco`
+  (`docs/algorithmes/gossip_a_v3.md`).
+  Les bandes passent par `routing.base.band_ranked` : part de portee estimee
+  au RSSI bruite des annonces (ombrage, foule, port), donc une bande de
+  marge radio, sans GPS ni oracle.
 - `bubble_f` (`routing/bubble_f.py`) — BUBBLE-F, routage social inspire de
   BUBBLE Rap : communautes amorcees par le graphe d'amis (QR) partage de la
   simulation (`SimulationConfig.social` : groupes de 2 a 8, 20 % sans ami
@@ -814,6 +831,14 @@ un fichier par algorithme dans `docs/algorithmes/specs/`.
   des non-destinataires, et la source reinjecte des jetons des 60, 120 et
   600 s. `tide`, `tide_g` et `tide_g2` sont inchanges. Details dans
   `docs/algorithmes/tide_v2.md`.
+- `tide_v3` (`routing/tide_v3.py`) — `tide_v2` plus une bande de spray
+  (`spray_band=(0.3, 0.45)` de la portee, le plus loin d'abord) et un budget
+  initial x1,5 quand la source n'a pas eu la destination a portee depuis
+  300 s (sa propre table de rencontres). Tout eteint redonne `tide_v2`
+  (`docs/algorithmes/tide_v3.md`).
+  Les bandes passent par `routing.base.band_ranked` : part de portee estimee
+  au RSSI bruite des annonces (ombrage, foule, port), donc une bande de
+  marge radio, sans GPS ni oracle.
 - `fresh_spray` (`routing/fresh_spray.py`) — Spray binaire (`initial_tokens`,
   defaut 16) + replique vers tout voisin ayant croise la destination depuis
   moins de `met_dst_window_s` (1200 s) + passage de la derniere copie au
